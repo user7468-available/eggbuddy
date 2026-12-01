@@ -99,3 +99,10 @@ easy to change later; the "where" column points at the code.
 | Memory game = study N words (6 s + 2 s/word), then pick them from a shuffled list; score = (right − wrong) / N | Simple, no fiddly card flipping for shaky hands |
 | Exercise player: one step at a time, big countdown ring, spoken instructions, pause/next, link to Vision rep counter, "stop if it hurts" note | Guided and safe |
 | Finished activities are saved to `activity_records` (history for the AI) **and** logged as events (for the daily log) | |
+
+## Build fixes
+
+| Fix | Why |
+|---|---|
+| `compileSdk = maxOf(flutter.compileSdkVersion, 37)` in `android/app/build.gradle.kts` | `permission_handler_android` 13.x requires compiling against API 37. Only compile SDK changes; `targetSdk`/`minSdk` stay as before |
+| ⚠️ Build warning: `flutter_tts` still applies the Kotlin Gradle Plugin | Works today; a future Flutter version will refuse it. When that happens, upgrade `flutter_tts` (or swap it for another TTS plugin — only `lib/core/speech.dart` uses it) |
