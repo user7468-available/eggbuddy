@@ -4,8 +4,8 @@ import '../../core/theme.dart';
 import '../log/log_page.dart';
 import '../robot/robot_page.dart';
 import '../vision/vision_page.dart';
+import '../activities/activities_page.dart';
 import 'dashboard_page.dart';
-import 'placeholder_page.dart';
 
 enum HomeTab {
   home('Home', Icons.home_rounded, EggColors.home),
@@ -25,6 +25,6 @@ enum HomeTab {
         HomeTab.robot => const RobotPage(),
         HomeTab.vision => const VisionPage(),
         HomeTab.log => const LogPage(),
-        HomeTab.play => const PlaceholderPage(tab: HomeTab.play),
+        HomeTab.play => const ActivitiesPage(),
       };
 }

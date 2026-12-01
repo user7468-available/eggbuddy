@@ -58,3 +58,44 @@ easy to change later; the "where" column points at the code.
 | `android:usesCleartextTraffic="true"` | The ESP32-CAM only speaks plain HTTP on the local network |
 | Robot touch events are written to the daily log as "Head pat" | Brief: log every detection event |
 | Fixed Flutter template bug: added `org.jetbrains.kotlin.android` plugin to `android/app/build.gradle.kts` | The generated file used a `kotlin {}` block without applying the plugin, so Gradle failed |
+
+## Phase 3 – Vision
+
+| Decision | Why |
+|---|---|
+| All vision is on-device ML Kit (pose `base` model in stream mode + face detection with classification) | Free, offline, private — no video leaves the phone |
+| Input: phone camera (NV21 frames) **or** ESP32-CAM frames (JPEG written to a temp file → `InputImage.fromFilePath`) | ML Kit on Android can't take JPEG bytes directly. Only the newest frame is processed (frames are dropped while busy) |
+| Face detection runs on every 3rd frame | Saves battery; mood changes slowly anyway |
+| Vision logic is pure Dart in `pose_logic.dart` | Unit-tested without a phone (`test/pose_logic_test.dart`) |
+| Exercises: **sit-to-stand / squat** (knee angle 155°→110°) and **arm raises** (shoulder angle ≥140°) with hysteresis | Safe, common exercises for older adults. Shallow squats aren't counted and get "bend a little more" |
+| Form tips: squat lean (torso tilt >50°), arm raise bent elbows (<140°) or uneven arms (>35° apart). Spoken aloud with on-device TTS (can be switched off) | Brief asks for form feedback; voice helps users who can't watch the screen |
+| **Fall detection is a heuristic**: (A) hips drop >25 % of image height in <1 s then lying/low for 1.5 s, or (B) lying (torso >65°) for 4 s. Big "Are you okay?" dialog; answer is logged | No free on-device fall model exists. ⚠️ Testing feature, not a medical alarm. No SMS/calls (would need paid services) |
+| **Mood** = estimate from ML Kit smile + eyes-open + head pitch: Happy / Calm / Sleepy / A bit down. Logged once stable for 5 s, same mood at most every 10 min | ML Kit has no emotion model; this is honest about what it can see and avoids flooding the log |
+| **Hand-gesture commands use body pose, not finger tracking**: both hands up = Stop, one hand up = Come forward, left/right arm out = Turn, both arms out (T-pose) = Wiggle; hold 1 s, 2.5 s cooldown | ML Kit has no free hand-landmark API in Flutter. Arm signals are bigger and easier for elderly users anyway. "Left/right" = the person's own left/right |
+| Robot wiggles every 5 reps and when activities finish; robot stops on a fall alert | Makes the robot feel part of the exercise |
+| Phone camera turns off when leaving the Vision tab | Battery + privacy |
+
+## Phase 4 – Daily log
+
+| Decision | Why |
+|---|---|
+| Every detection (rep, mood, gesture, fall, head pat, finished activity) is a row in `detection_events` with type, label, confidence, source, time, JSON meta | One table → easy timeline, charts and a later Firebase move |
+| Day view = 24 hourly bars, week view = Mon–Sun bars, stacked by event type; mood pie; summary tiles | Glanceable for elderly users and carers |
+| Log screen refreshes live via the repository's `changes` stream | New events appear without pulling to refresh |
+| "Clear my whole log" asks for confirmation | Irreversible |
+
+## Phase 5 – Activities
+
+| Decision | Why |
+|---|---|
+| Gemini via plain REST (`generativelanguage.googleapis.com/v1beta`, `x-goog-api-key` header), default model **`gemini-2.5-flash`**, overridable with `GEMINI_MODEL` in `env/.env` | No extra SDK; the model name can change without a rebuild of code if Google renames it |
+| One call returns a 3-activity plan as strict JSON (`responseMimeType: application/json`), validated field by field; bad items are dropped and missing kinds filled from the offline bank | AI output can never break the UI |
+| Time-of-day rule: morning = exercise first, afternoon = memory game first, evening/night = question first and **calm** exercises | Brief: AI picks by time of day. Same rule is used offline |
+| History sent to the AI: last 15 activity titles (to avoid repeats), completed counts per kind, average memory score (≥80 % → 5–6 words), top mood and exercise reps this week | Brief: picks based on the user's history. No name/IDs beyond the first name |
+| AI plan cached per user + part of day; "refresh" button forces a new one | Free-tier quota is small |
+| Fallback to offline bank on: no key, no internet, timeout (20 s), 4xx/5xx, unparsable reply. The page says why ("No internet — using offline picks") | Brief: offline fallback |
+| Offline bank: 26 questions, 8 memory word sets, 6 chair-based exercise routines | Enough variety for daily testing |
+| Optional "Tell EggBuddy" on questions: a typed answer gets a 1–2 sentence warm AI reply (offline: a fixed thank-you) | Makes the daily question feel like a conversation |
+| Memory game = study N words (6 s + 2 s/word), then pick them from a shuffled list; score = (right − wrong) / N | Simple, no fiddly card flipping for shaky hands |
+| Exercise player: one step at a time, big countdown ring, spoken instructions, pause/next, link to Vision rep counter, "stop if it hurts" note | Guided and safe |
+| Finished activities are saved to `activity_records` (history for the AI) **and** logged as events (for the daily log) | |
