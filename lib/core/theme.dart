@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Brand palette: a warm "egg" theme (yolk + shell) with friendly accents.
@@ -63,6 +64,9 @@ class AppTheme {
       ),
       appBarTheme: AppBarTheme(
         centerTitle: false,
+        // Dark status-bar icons on the light cream background (and vice versa).
+        systemOverlayStyle:
+            isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: t.headlineSmall?.copyWith(

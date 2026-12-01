@@ -170,6 +170,8 @@ class PageScaffold extends StatelessWidget {
       slivers: [
         SliverAppBar(
           floating: true,
+          // Solid background so the title doesn't overlap scrolled content.
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           toolbarHeight: 76,
           title: Text(title),
           actions: const [

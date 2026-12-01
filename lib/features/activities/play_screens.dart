@@ -330,8 +330,22 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
             children: [
               for (final o in _options)
                 FilterChip(
-                  label: Text(o, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                  label: Text(o,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        // Keep dark text when selected (default turns pale).
+                        color: theme.colorScheme.onSurface,
+                      )),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                  // No checkmark and a fixed border width: anything that
+                  // changes the chip's size shifts the other words, so shaky
+                  // fingers hit the wrong one.
+                  showCheckmark: false,
+                  side: BorderSide(
+                    color: _picked.contains(o) ? c : theme.colorScheme.outlineVariant,
+                    width: 3,
+                  ),
                   selected: _picked.contains(o),
                   selectedColor: c.withValues(alpha: 0.35),
                   onSelected: (on) => setState(() => on ? _picked.add(o) : _picked.remove(o)),
