@@ -16,6 +16,22 @@ Things that are heuristics / test-only are marked ⚠️.
 
 ---
 
+## No hardware yet? (phone only, or the emulator)
+
+The app works without any ESP32 boards. The Robot tab just shows "Not connected".
+
+- **Phone only:** everything except the robot works, including Vision with the phone's own camera (reps, mood, falls). Do sections 1, 2, 6, 7 and 8.
+- **On the PC (emulator `EggBuddy_Pixel`, already set up):**
+  ```powershell
+  flutter emulators --launch EggBuddy_Pixel
+  ```
+  ```powershell
+  flutter run
+  ```
+  Login, Home, My day, Play and dark mode work. Bluetooth doesn't exist in the emulator, and its camera is a fake test scene.
+
+---
+
 ## 1. Put the app on the phone
 
 1. Finish `SETUP_ISSUES.md` (Android Studio cmdline-tools + licenses).
