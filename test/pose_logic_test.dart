@@ -1,0 +1,160 @@
+import 'package:egg_buddy/features/vision/pose_logic.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+final t0 = DateTime(2026, 12, 1, 9);
+
+/// Standing person facing the camera. [kneeBend] 0 = straight legs,
+/// 1 = deep squat. Coordinates normalised, person's left on image right.
+Body standing({
+  double kneeBend = 0,
+  int ms = 0,
+  double armAngle = 0, // 0 = down, 180 = overhead
+  double tilt = 0,
+  double hipY = 0.55,
+}) {
+  final t = t0.add(Duration(milliseconds: ms));
+  final hipShift = kneeBend * 0.12;
+  final hy = hipY + hipShift;
+  final sy = hy - 0.25;
+  final kneeX = kneeBend * 0.12;
+  Pt arm(double sx, double sign) {
+    // Rotate the arm about the shoulder: 0° hangs down, 180° points up.
+    final a = armAngle * 3.14159265 / 180;
+    return Pt(sx + sign * 0.18 * _sin(a), sy + 0.18 * _cos(a));
+  }
+
+  return Body({
+    Lm.nose: Pt(0.5 + tilt, sy - 0.1),
+    Lm.leftShoulder: Pt(0.58 + tilt, sy),
+    Lm.rightShoulder: Pt(0.42 + tilt, sy),
+    Lm.leftElbow: arm(0.58 + tilt, 1),
+    Lm.rightElbow: arm(0.42 + tilt, -1),
+    Lm.leftWrist: _ext(arm(0.58 + tilt, 1), 0.58 + tilt, sy),
+    Lm.rightWrist: _ext(arm(0.42 + tilt, -1), 0.42 + tilt, sy),
+    Lm.leftHip: Pt(0.55, hy),
+    Lm.rightHip: Pt(0.45, hy),
+    Lm.leftKnee: Pt(0.55 + kneeX, hy + 0.18 - kneeBend * 0.08),
+    Lm.rightKnee: Pt(0.45 + kneeX, hy + 0.18 - kneeBend * 0.08),
+    Lm.leftAnkle: const Pt(0.55, 0.95),
+    Lm.rightAnkle: const Pt(0.45, 0.95),
+  }, t);
+}
+
+double _sin(double a) => _taylorSin(a);
+double _cos(double a) => _taylorSin(a + 3.14159265 / 2);
+double _taylorSin(double x) {
+  // good enough on 0..2π for tests
+  while (x > 3.14159265) {
+    x -= 2 * 3.14159265;
+  }
+  var term = x, sum = x;
+  for (var n = 1; n < 10; n++) {
+    term *= -x * x / ((2 * n) * (2 * n + 1));
+    sum += term;
+  }
+  return sum;
+}
+
+/// Wrist continues straight past the elbow.
+Pt _ext(Pt elbow, double sx, double sy) =>
+    Pt(elbow.x + (elbow.x - sx), elbow.y + (elbow.y - sy));
+
+void main() {
+  test('angleDeg', () {
+    expect(angleDeg(const Pt(0, 0), const Pt(1, 0), const Pt(1, 1)), closeTo(90, 0.01));
+    expect(angleDeg(const Pt(0, 0), const Pt(1, 0), const Pt(2, 0)), closeTo(180, 0.01));
+  });
+
+  test('squat counter counts full reps and ignores shallow ones', () {
+    final c = SquatCounter();
+    var ms = 0;
+    void cycle(double depth) {
+      for (final b in [0.0, 0.4, depth, depth, 0.4, 0.0, 0.0]) {
+        c.update(standing(kneeBend: b, ms: ms += 100));
+      }
+    }
+
+    cycle(1.0);
+    cycle(1.0);
+    expect(c.reps, 2);
+    cycle(0.35); // shallow
+    expect(c.reps, 2);
+  });
+
+  test('arm raise counter', () {
+    final c = ArmRaiseCounter();
+    var ms = 0;
+    for (var i = 0; i < 3; i++) {
+      for (final a in [0.0, 90.0, 170.0, 170.0, 90.0, 10.0]) {
+        c.update(standing(armAngle: a, ms: ms += 100));
+      }
+    }
+    expect(c.reps, 3);
+  });
+
+  test('gesture classify', () {
+    expect(GestureRecognizer.classify(standing(armAngle: 180)), RobotGesture.stop);
+    expect(GestureRecognizer.classify(standing(armAngle: 90)), RobotGesture.wiggle);
+    expect(GestureRecognizer.classify(standing()), isNull);
+  });
+
+  test('gesture must be held before firing', () {
+    final g = GestureRecognizer();
+    expect(g.update(standing(armAngle: 180, ms: 0)).fired, isNull);
+    expect(g.update(standing(armAngle: 180, ms: 500)).fired, isNull);
+    expect(g.update(standing(armAngle: 180, ms: 1100)).fired, RobotGesture.stop);
+    // cooldown
+    expect(g.update(standing(armAngle: 180, ms: 2200)).fired, isNull);
+  });
+
+  test('fall detector: sudden drop then lying', () {
+    final f = FallDetector();
+    FallResult? r;
+    var ms = 0;
+    for (var i = 0; i < 5; i++) {
+      r ??= f.update(standing(ms: ms += 100));
+    }
+    // falls: hips drop to the floor and the body tips over
+    for (var i = 0; i < 25; i++) {
+      r ??= f.update(standing(ms: ms += 100, hipY: 0.88, tilt: 0.3));
+    }
+    expect(r, isNotNull);
+    expect(r!.confidence, greaterThan(0.5));
+  });
+
+  test('fall detector: normal standing does not alarm', () {
+    final f = FallDetector();
+    for (var i = 0; i < 100; i++) {
+      expect(f.update(standing(ms: i * 100)), isNull);
+    }
+  });
+
+  test('mood estimator', () {
+    final m = MoodEstimator();
+    MoodReading? r;
+    for (var i = 0; i < 5; i++) {
+      r = m.update(FaceSample(
+          time: t0.add(Duration(milliseconds: i * 300)),
+          smile: 0.9, leftEyeOpen: 0.9, rightEyeOpen: 0.9));
+    }
+    expect(r!.mood, MoodKind.happy);
+
+    final s = MoodEstimator();
+    for (var i = 0; i < 5; i++) {
+      r = s.update(FaceSample(
+          time: t0.add(Duration(milliseconds: i * 300)),
+          smile: 0.05, leftEyeOpen: 0.05, rightEyeOpen: 0.1));
+    }
+    expect(r!.mood, MoodKind.sleepy);
+  });
+
+  test('jpegSize reads SOF0', () {
+    final bytes = [
+      0xFF, 0xD8, // SOI
+      0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00, // APP0 len 4
+      0xFF, 0xC0, 0x00, 0x11, 0x08, 0x01, 0xE0, 0x02, 0x80, // SOF0 480x640
+      0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    ];
+    expect(jpegSize(bytes), (640, 480));
+  });
+}

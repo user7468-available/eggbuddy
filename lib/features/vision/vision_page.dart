@@ -1,0 +1,562 @@
+import 'package:camera/camera.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/permissions.dart';
+import '../../core/speech.dart';
+import '../../core/theme.dart';
+import '../../core/widgets/decor.dart';
+import '../home/home_shell.dart';
+import '../home/tabs.dart';
+import '../robot/robot_controller.dart';
+import '../robot/robot_page.dart';
+import 'pose_logic.dart';
+import 'vision_controller.dart';
+
+class VisionPage extends ConsumerStatefulWidget {
+  const VisionPage({super.key});
+
+  @override
+  ConsumerState<VisionPage> createState() => _VisionPageState();
+}
+
+class _VisionPageState extends ConsumerState<VisionPage> {
+  bool _dialogOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
+    // Turn the phone camera off when the user leaves this tab.
+    ref.listen(homeTabProvider, (_, tab) {
+      final v = ref.read(visionControllerProvider);
+      if (tab != HomeTab.vision && v.running && v.source == VisionSource.phone) {
+        ref.read(visionControllerProvider.notifier).stop();
+      }
+    });
+    ref.listen(visionControllerProvider.select((s) => s.fallAlert), (_, alert) {
+      if (alert != null && !_dialogOpen) _showFallDialog();
+    });
+
+    final v = ref.watch(visionControllerProvider);
+    final ctrl = ref.read(visionControllerProvider.notifier);
+    final theme = Theme.of(context);
+
+    return PageScaffold(
+      title: 'Vision',
+      header: GradientHeader(
+        title: 'Move and smile',
+        subtitle: v.running
+            ? (v.mood != null ? 'You look ${v.mood!.mood.label.toLowerCase()}' : 'Watching…')
+            : 'Exercise with me and I\'ll keep you safe',
+        accent: EggColors.vision,
+        mood: v.eggMood,
+      ),
+      children: [
+        _SourcePicker(source: v.source, onChanged: ctrl.setSource),
+        const SizedBox(height: 14),
+        if (v.error != null) ...[
+          _ErrorBox(text: v.error!, showSettings: v.permissionBlocked),
+          const SizedBox(height: 14),
+        ],
+        _Preview(state: v, camera: ctrl.camera),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: v.running ? theme.colorScheme.error : EggColors.vision,
+                ),
+                onPressed: v.starting ? null : (v.running ? ctrl.stop : ctrl.start),
+                icon: v.starting
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))
+                    : Icon(v.running ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 30),
+                label: Text(v.running ? 'Stop' : 'Start'),
+              ),
+            ),
+            if (v.source == VisionSource.phone) ...[
+              const SizedBox(width: 10),
+              IconButton.filledTonal(
+                iconSize: 30,
+                padding: const EdgeInsets.all(16),
+                tooltip: 'Switch camera',
+                onPressed: ctrl.flipCamera,
+                icon: const Icon(Icons.cameraswitch_rounded),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 22),
+        const SectionTitle('Exercise', color: EggColors.vision),
+        _ExerciseCard(state: v),
+        const SizedBox(height: 22),
+        const SectionTitle('How you look', color: EggColors.vision),
+        _MoodCard(state: v),
+        const SizedBox(height: 22),
+        const SectionTitle('Hand signals', color: EggColors.vision),
+        _GestureCard(state: v),
+        const SizedBox(height: 22),
+        const _SafetyNote(),
+      ],
+    );
+  }
+
+  Future<void> _showFallDialog() async {
+    _dialogOpen = true;
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const _FallDialog(),
+    );
+    _dialogOpen = false;
+    ref.read(visionControllerProvider.notifier).dismissFall(ok: ok ?? false);
+  }
+}
+
+class _SourcePicker extends StatelessWidget {
+  const _SourcePicker({required this.source, required this.onChanged});
+  final VisionSource source;
+  final ValueChanged<VisionSource> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<VisionSource>(
+      style: SegmentedButton.styleFrom(
+        minimumSize: const Size(0, 60),
+        textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+      ),
+      segments: const [
+        ButtonSegment(
+          value: VisionSource.phone,
+          icon: Icon(Icons.phone_android_rounded),
+          label: Text('Phone camera'),
+        ),
+        ButtonSegment(
+          value: VisionSource.robot,
+          icon: Icon(Icons.egg_rounded),
+          label: Text('Robot camera'),
+        ),
+      ],
+      selected: {source},
+      onSelectionChanged: (s) => onChanged(s.first),
+    );
+  }
+}
+
+class _ErrorBox extends StatelessWidget {
+  const _ErrorBox({required this.text, this.showSettings = false});
+  final String text;
+  final bool showSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(text,
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onErrorContainer)),
+          if (showSettings) ...[
+            const SizedBox(height: 10),
+            FilledButton.tonalIcon(
+              onPressed: AppPermissions.openSettings,
+              icon: const Icon(Icons.settings_rounded),
+              label: const Text('Open settings'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Preview extends StatelessWidget {
+  const _Preview({required this.state, required this.camera});
+  final VisionState state;
+  final CameraController? camera;
+
+  @override
+  Widget build(BuildContext context) {
+    final overlay = CustomPaint(
+      painter: SkeletonPainter(
+        body: state.body,
+        mirror: state.source == VisionSource.phone && state.frontCamera,
+        good: state.lastRepGood,
+      ),
+    );
+
+    if (state.source == VisionSource.robot) {
+      return CamCard(overlay: overlay);
+    }
+
+    final cam = camera;
+    Widget content;
+    if (state.cameraReady && cam != null && cam.value.isInitialized) {
+      content = AspectRatio(
+        aspectRatio: 1 / cam.value.aspectRatio,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [CameraPreview(cam), overlay],
+        ),
+      );
+    } else {
+      content = AspectRatio(
+        aspectRatio: 3 / 4,
+        child: Container(
+          color: const Color(0xFF1E1B26),
+          child: const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.accessibility_new_rounded, size: 64, color: Colors.white70),
+                SizedBox(height: 10),
+                Text('Tap Start, then stand so\nyour whole body is visible',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontSize: 18)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 520),
+        child: Center(child: content),
+      ),
+    );
+  }
+}
+
+/// Draws the detected skeleton over the camera image.
+class SkeletonPainter extends CustomPainter {
+  SkeletonPainter({required this.body, required this.mirror, required this.good});
+  final Body? body;
+  final bool mirror;
+  final bool good;
+
+  static const _bones = [
+    (Lm.leftShoulder, Lm.rightShoulder),
+    (Lm.leftShoulder, Lm.leftElbow),
+    (Lm.leftElbow, Lm.leftWrist),
+    (Lm.rightShoulder, Lm.rightElbow),
+    (Lm.rightElbow, Lm.rightWrist),
+    (Lm.leftShoulder, Lm.leftHip),
+    (Lm.rightShoulder, Lm.rightHip),
+    (Lm.leftHip, Lm.rightHip),
+    (Lm.leftHip, Lm.leftKnee),
+    (Lm.leftKnee, Lm.leftAnkle),
+    (Lm.rightHip, Lm.rightKnee),
+    (Lm.rightKnee, Lm.rightAnkle),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final b = body;
+    if (b == null) return;
+    Offset o(Pt p) => Offset((mirror ? 1 - p.x : p.x) * size.width, p.y * size.height);
+    final color = good ? const Color(0xFF7CF5E4) : const Color(0xFFFFB300);
+    final line = Paint()
+      ..color = color
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
+    final dot = Paint()..color = Colors.white;
+    for (final (a, c) in _bones) {
+      final pa = b[a], pc = b[c];
+      if (pa != null && pc != null) canvas.drawLine(o(pa), o(pc), line);
+    }
+    for (final p in b.points.values) {
+      if (p.conf >= Body.minConf) canvas.drawCircle(o(p), 6, dot);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant SkeletonPainter old) =>
+      old.body != body || old.mirror != mirror || old.good != good;
+}
+
+class _ExerciseCard extends ConsumerWidget {
+  const _ExerciseCard({required this.state});
+  final VisionState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ctrl = ref.read(visionControllerProvider.notifier);
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final t in ExerciseType.values)
+                  ChoiceChip(
+                    label: Text(t.label, style: const TextStyle(fontSize: 18)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    selected: state.exercise == t,
+                    selectedColor: EggColors.vision.withValues(alpha: 0.3),
+                    onSelected: (_) => ctrl.setExercise(t),
+                  ),
+              ],
+            ),
+            if (state.exercise != ExerciseType.none) ...[
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Container(
+                    width: 110,
+                    height: 110,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        colors: [EggColors.vision, EggColors.sky],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                            color: EggColors.vision.withValues(alpha: 0.4),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6)),
+                      ],
+                    ),
+                    child: Text('${state.reps}',
+                        style: const TextStyle(
+                            fontSize: 52, fontWeight: FontWeight.w900, color: Colors.white)),
+                  ),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Reps', style: theme.textTheme.titleLarge),
+                        const SizedBox(height: 4),
+                        Text(
+                          state.feedback ?? (state.running ? 'Go when you\'re ready' : 'Press Start'),
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: state.lastRepGood
+                                ? theme.colorScheme.onSurface
+                                : EggColors.yolkDeep,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: ctrl.resetReps,
+                  icon: const Icon(Icons.restart_alt_rounded),
+                  label: const Text('Reset count'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MoodCard extends ConsumerWidget {
+  const _MoodCard({required this.state});
+  final VisionState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final mood = state.mood;
+    final (icon, color) = switch (mood?.mood) {
+      MoodKind.happy => (Icons.sentiment_very_satisfied_rounded, EggColors.leaf),
+      MoodKind.neutral => (Icons.sentiment_satisfied_rounded, EggColors.sky),
+      MoodKind.sleepy => (Icons.bedtime_rounded, EggColors.lavender),
+      MoodKind.low => (Icons.sentiment_dissatisfied_rounded, EggColors.coral),
+      null => (Icons.face_rounded, theme.colorScheme.onSurfaceVariant),
+    };
+    final voiceOn = ref.watch(speechProvider);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 64, color: color),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(mood?.mood.label ?? 'Not sure yet', style: theme.textTheme.titleLarge),
+                      Text(
+                        mood == null
+                            ? 'Look at the camera for a moment'
+                            : 'Confidence ${(mood.confidence * 100).round()}%',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 28),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.record_voice_over_rounded, size: 30),
+              title: const Text('Talk to me', style: TextStyle(fontSize: 20)),
+              subtitle: const Text('Count reps and give tips out loud'),
+              value: voiceOn,
+              onChanged: ref.read(speechProvider.notifier).setEnabled,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GestureCard extends ConsumerWidget {
+  const _GestureCard({required this.state});
+  final VisionState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final connected = ref.watch(robotControllerProvider.select((r) => r.connected));
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.back_hand_rounded, size: 30),
+              title: const Text('Control robot with my arms', style: TextStyle(fontSize: 20)),
+              subtitle: Text(connected ? 'Robot connected' : 'Connect the robot first'),
+              value: state.gesturesOn,
+              onChanged: ref.read(visionControllerProvider.notifier).setGestures,
+            ),
+            if (state.gesturesOn && state.gestureCandidate != null) ...[
+              const SizedBox(height: 8),
+              Text('${state.gestureCandidate!.pose} → ${state.gestureCandidate!.action}',
+                  style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: state.gestureProgress,
+                  minHeight: 14,
+                  color: EggColors.vision,
+                ),
+              ),
+            ],
+            if (state.lastGesture != null) ...[
+              const SizedBox(height: 10),
+              Text('Last: ${state.lastGesture!.action}', style: theme.textTheme.bodyMedium),
+            ],
+            const SizedBox(height: 12),
+            for (final g in RobotGesture.values)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.circle, size: 10, color: EggColors.vision),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text('${g.pose} = ${g.action}',
+                          style: theme.textTheme.bodyMedium),
+                    ),
+                  ],
+                ),
+              ),
+            Text('Hold the pose for 1 second.',
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SafetyNote extends StatelessWidget {
+  const _SafetyNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return FeatureTile(
+      icon: Icons.health_and_safety_rounded,
+      color: EggColors.coral,
+      title: 'Fall watch is on',
+      subtitle: 'While the camera runs, I ask "Are you okay?" if you fall. '
+          'This is a test feature, not a medical alarm.',
+    );
+  }
+}
+
+class _FallDialog extends StatelessWidget {
+  const _FallDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      backgroundColor: scheme.errorContainer,
+      icon: Icon(Icons.warning_amber_rounded, size: 72, color: scheme.error),
+      title: Text('Are you okay?',
+          style: TextStyle(
+              fontSize: 32, fontWeight: FontWeight.w900, color: scheme.onErrorContainer)),
+      content: Text(
+        'It looks like you may have fallen.',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 22, color: scheme.onErrorContainer),
+      ),
+      actionsAlignment: MainAxisAlignment.center,
+      actions: [
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: EggColors.leaf,
+              minimumSize: const Size(0, 76),
+              textStyle: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            icon: const Icon(Icons.thumb_up_rounded, size: 34),
+            label: const Text("I'm OK"),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('I need help'),
+          ),
+        ),
+      ],
+    );
+  }
+}

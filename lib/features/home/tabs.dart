@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
 import '../robot/robot_page.dart';
+import '../vision/vision_page.dart';
 import 'dashboard_page.dart';
 import 'placeholder_page.dart';
 
@@ -21,7 +22,7 @@ enum HomeTab {
   Widget page() => switch (this) {
         HomeTab.home => const DashboardPage(),
         HomeTab.robot => const RobotPage(),
-        HomeTab.vision => const PlaceholderPage(tab: HomeTab.vision),
+        HomeTab.vision => const VisionPage(),
         HomeTab.log => const PlaceholderPage(tab: HomeTab.log),
         HomeTab.play => const PlaceholderPage(tab: HomeTab.play),
       };
