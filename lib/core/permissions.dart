@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// Result of a permission request, with a friendly message when denied.
@@ -16,15 +17,17 @@ class PermissionResult {
 class AppPermissions {
   static int? _sdk;
 
+  static bool get _isAndroid => !kIsWeb && Platform.isAndroid;
+
   static Future<int> androidSdk() async {
-    if (!Platform.isAndroid) return 0;
+    if (!_isAndroid) return 0;
     return _sdk ??= (await DeviceInfoPlugin().androidInfo).version.sdkInt;
   }
 
   /// Android 12+ needs BLUETOOTH_SCAN + BLUETOOTH_CONNECT.
   /// Android 11 and lower needs location for BLE scanning instead.
   static Future<PermissionResult> bluetooth() async {
-    if (!Platform.isAndroid) return const PermissionResult(true);
+    if (!_isAndroid) return const PermissionResult(true);
     final sdk = await androidSdk();
     final perms = sdk >= 31
         ? [Permission.bluetoothScan, Permission.bluetoothConnect]

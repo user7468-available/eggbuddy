@@ -58,7 +58,9 @@ class ActivitiesController extends AsyncNotifier<ActivityPlan> {
     if (gemini == null) {
       return _planner.offlinePlan(
         now: now, name: name, history: history,
-        notice: 'Offline picks (no Gemini key set)',
+        notice: kIsWeb
+            ? 'Built-in picks (AI suggestions are in the Android app)'
+            : 'Offline picks (no Gemini key set)',
       );
     }
 

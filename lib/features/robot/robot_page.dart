@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,7 @@ import '../../core/permissions.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/decor.dart';
 import '../../core/widgets/egg_mascot.dart';
+import '../../core/widgets/web_notice.dart';
 import '../home/home_shell.dart';
 import 'ble_protocol.dart';
 import 'mjpeg.dart';
@@ -42,6 +44,13 @@ class RobotPage extends ConsumerWidget {
         ),
       ),
       children: [
+        if (kIsWeb) ...[
+          const WebOnlyNotice(
+            text: 'Web preview: driving the robot over Bluetooth and the '
+                'robot camera work in the Android app. Here you can see how it looks.',
+          ),
+          const SizedBox(height: 16),
+        ],
         if (robot.message != null) ...[
           _MessageCard(
             text: robot.message!,
@@ -134,7 +143,7 @@ class _ConnectCard extends ConsumerWidget {
           children: [
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: EggColors.robot),
-              onPressed: robot.link == RobotLink.connecting
+              onPressed: kIsWeb || robot.link == RobotLink.connecting
                   ? null
                   : (robot.scanning ? ctrl.stopScan : ctrl.startScan),
               icon: robot.scanning
@@ -344,7 +353,8 @@ class CamCard extends ConsumerWidget {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                         backgroundColor: on ? theme.colorScheme.error : EggColors.robot),
-                    onPressed: on ? ctrl.stop : ctrl.start,
+                    // Web: an https page can't load the camera's plain-http stream.
+                    onPressed: kIsWeb ? null : (on ? ctrl.stop : ctrl.start),
                     icon: Icon(on ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 30),
                     label: Text(on ? 'Stop' : 'Show camera'),
                   ),

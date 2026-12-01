@@ -1,16 +1,18 @@
 import 'dart:convert';
-import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 
 /// PBKDF2-HMAC-SHA256 password hashing with a random 16-byte salt.
 ///
 /// Stored format: `pbkdf2_sha256$<iterations>$<salt b64>$<hash b64>`.
-/// The heavy work runs in a background isolate so the UI never freezes.
+/// On Android the work runs in a background isolate (`compute`) so the UI
+/// never freezes. On the web `compute` runs inline, so fewer iterations are
+/// used there (the count is stored with each hash, so both verify fine).
 class PasswordHasher {
-  static const int defaultIterations = 60000;
+  static const int defaultIterations = kIsWeb ? 20000 : 60000;
   static const int _keyLength = 32;
   static const String _scheme = 'pbkdf2_sha256';
 
@@ -18,9 +20,12 @@ class PasswordHasher {
       {int iterations = defaultIterations}) async {
     final salt = _randomBytes(16);
     final pw = utf8.encode(password);
-    final dk = await Isolate.run(() => pbkdf2(pw, salt, iterations, _keyLength));
+    final dk = await compute(_pbkdf2Job, _Job(pw, salt, iterations, _keyLength));
     return '$_scheme\$$iterations\$${base64Encode(salt)}\$${base64Encode(dk)}';
   }
+
+  static Uint8List _pbkdf2Job(_Job j) =>
+      pbkdf2(j.password, j.salt, j.iterations, j.length);
 
   static Future<bool> verify(String password, String stored) async {
     final parts = stored.split(r'$');
@@ -36,8 +41,8 @@ class PasswordHasher {
       return false;
     }
     final pw = utf8.encode(password);
-    final dk = await Isolate.run(
-        () => pbkdf2(pw, salt, iterations, expected.length));
+    final dk = await compute(
+        _pbkdf2Job, _Job(pw, salt, iterations, expected.length));
     return _constantTimeEquals(dk, expected);
   }
 
@@ -82,4 +87,12 @@ class PasswordHasher {
     }
     return diff == 0;
   }
+}
+
+class _Job {
+  const _Job(this.password, this.salt, this.iterations, this.length);
+  final List<int> password;
+  final List<int> salt;
+  final int iterations;
+  final int length;
 }

@@ -1,4 +1,5 @@
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +7,8 @@ import '../../core/permissions.dart';
 import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/decor.dart';
+import '../../core/widgets/egg_mascot.dart';
+import '../../core/widgets/web_notice.dart';
 import '../home/home_shell.dart';
 import '../home/tabs.dart';
 import '../robot/robot_controller.dart';
@@ -25,6 +28,7 @@ class _VisionPageState extends ConsumerState<VisionPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (kIsWeb) return const _WebVisionPreview();
     // Turn the phone camera off when the user leaves this tab.
     ref.listen(homeTabProvider, (_, tab) {
       final v = ref.read(visionControllerProvider);
@@ -112,6 +116,58 @@ class _VisionPageState extends ConsumerState<VisionPage> {
     );
     _dialogOpen = false;
     ref.read(visionControllerProvider.notifier).dismissFall(ok: ok ?? false);
+  }
+}
+
+/// Web preview: ML Kit runs only on Android, so explain the features.
+class _WebVisionPreview extends StatelessWidget {
+  const _WebVisionPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    return PageScaffold(
+      title: 'Vision',
+      header: const GradientHeader(
+        title: 'Move and smile',
+        subtitle: 'Exercise with me and I\'ll keep you safe',
+        accent: EggColors.vision,
+        mood: EggMood.happy,
+      ),
+      children: const [
+        WebOnlyNotice(
+          text: 'Web preview: the camera features use Google ML Kit on the '
+              'phone, so they run in the Android app.',
+        ),
+        SizedBox(height: 18),
+        FeatureTile(
+          icon: Icons.fitness_center_rounded,
+          color: EggColors.vision,
+          title: 'Counts your reps',
+          subtitle: 'Sit-to-stand and arm raises, with friendly tips out loud',
+        ),
+        SizedBox(height: 12),
+        FeatureTile(
+          icon: Icons.mood_rounded,
+          color: EggColors.yolkDeep,
+          title: 'Notices your mood',
+          subtitle: 'Happy, calm or sleepy — from your smile and eyes',
+        ),
+        SizedBox(height: 12),
+        FeatureTile(
+          icon: Icons.back_hand_rounded,
+          color: EggColors.sky,
+          title: 'Arm signals drive the robot',
+          subtitle: 'Hands up = stop, one hand up = come here',
+        ),
+        SizedBox(height: 12),
+        FeatureTile(
+          icon: Icons.health_and_safety_rounded,
+          color: EggColors.coral,
+          title: 'Fall watch',
+          subtitle: 'Asks "Are you okay?" if it sees a fall',
+        ),
+      ],
+    );
   }
 }
 

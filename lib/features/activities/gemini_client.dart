@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -92,6 +93,8 @@ class GeminiClient {
 
 /// Null when no key is configured → the app uses the offline bank.
 final geminiClientProvider = Provider<GeminiClient?>((ref) {
+  // Never on the web: the key would be visible to anyone with the link.
+  if (kIsWeb) return null;
   final env = dotenv.isInitialized ? dotenv.env : const <String, String>{};
   final key = env['GEMINI_API_KEY']?.trim() ?? '';
   if (key.isEmpty) return null;

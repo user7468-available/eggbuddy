@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -229,7 +230,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            'Your account stays on this phone only.',
+                            kIsWeb
+                                ? 'Web preview: your account stays in this browser only.'
+                                : 'Your account stays on this phone only.',
                             style: theme.textTheme.bodySmall
                                 ?.copyWith(color: scheme.onSurfaceVariant),
                           ),

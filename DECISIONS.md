@@ -106,3 +106,14 @@ easy to change later; the "where" column points at the code.
 |---|---|
 | `compileSdk = maxOf(flutter.compileSdkVersion, 37)` in `android/app/build.gradle.kts` | `permission_handler_android` 13.x requires compiling against API 37. Only compile SDK changes; `targetSdk`/`minSdk` stay as before |
 | ⚠️ Build warning: `flutter_tts` still applies the Kotlin Gradle Plugin | Works today; a future Flutter version will refuse it. When that happens, upgrade `flutter_tts` (or swap it for another TTS plugin — only `lib/core/speech.dart` uses it) |
+
+## Web preview (for sharing)
+
+| Decision | Why |
+|---|---|
+| Same Flutter code builds for the web (`flutter build web --release --no-web-resources-cdn`) | One codebase; `--no-web-resources-cdn` bundles CanvasKit + Roboto so nothing loads from Google's CDN |
+| Web storage = `PrefsAuthRepository` / `PrefsEventRepository` / `PrefsActivityRepository` (browser localStorage) chosen in `data/providers.dart` with `kIsWeb` | sqflite has no web support. Shows the swappable data layer in action. Data stays in that browser only |
+| Password hashing uses `compute` instead of `Isolate.run`; 20 000 PBKDF2 iterations on web (60 000 on Android) | `dart:isolate` isn't available on the web and the hash runs on the page's main thread there. The count is stored with each hash |
+| Robot (BLE), ESP32-CAM and Vision (ML Kit) are shown but disabled on the web with a "works in the Android app" note | Web Bluetooth/ML Kit aren't available; an https page can't load the camera's plain-http stream |
+| **Gemini is always off on the web, `env/.env` is not loaded, and `assets/env` is stripped from the published copy** | A shared link would expose the API key to anyone. The web preview uses the built-in activity bank |
+| Published as a private claude.ai Artifact (share it from the Share menu). `.bin`/`.frag` assets are left out: the web engine reads `AssetManifest.bin.json`, and the two shaders are Android-only effects | Free hosting with no extra account |
