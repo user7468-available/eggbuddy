@@ -1,0 +1,567 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/permissions.dart';
+import '../../core/theme.dart';
+import '../../core/widgets/decor.dart';
+import '../../core/widgets/egg_mascot.dart';
+import '../home/home_shell.dart';
+import 'ble_protocol.dart';
+import 'mjpeg.dart';
+import 'robot_controller.dart';
+
+class RobotPage extends ConsumerWidget {
+  const RobotPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final robot = ref.watch(robotControllerProvider);
+    final (pillText, pillColor, pillIcon) = switch (robot.link) {
+      RobotLink.connected => ('Connected', EggColors.leaf, Icons.bluetooth_connected_rounded),
+      RobotLink.connecting => ('Connecting…', EggColors.yolkDeep, Icons.bluetooth_searching_rounded),
+      RobotLink.disconnected => ('Not connected', Colors.white, Icons.bluetooth_disabled_rounded),
+    };
+
+    return PageScaffold(
+      title: 'Robot',
+      header: GradientHeader(
+        title: robot.connected ? (robot.deviceName ?? 'EggBuddy') : 'My robot',
+        subtitle: robot.connected
+            ? (robot.touched ? 'That tickles!' : 'Ready to roll')
+            : 'Let\'s find your EggBuddy',
+        accent: EggColors.robot,
+        mood: switch (robot.link) {
+          RobotLink.connected => robot.touched ? EggMood.surprised : EggMood.happy,
+          RobotLink.connecting => EggMood.neutral,
+          RobotLink.disconnected => EggMood.offline,
+        },
+        trailing: StatusPill(
+          label: pillText,
+          color: robot.link == RobotLink.disconnected ? Colors.white : pillColor,
+          icon: pillIcon,
+        ),
+      ),
+      children: [
+        if (robot.message != null) ...[
+          _MessageCard(
+            text: robot.message!,
+            showSettings: robot.permissionBlocked,
+            onClose: ref.read(robotControllerProvider.notifier).clearMessage,
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (!robot.connected) const _ConnectCard() else const _ConnectedCard(),
+        const SizedBox(height: 22),
+        const SectionTitle('Robot eyes', color: EggColors.robot),
+        const CamCard(),
+        const SizedBox(height: 22),
+        const SectionTitle('Drive', color: EggColors.robot),
+        const _DriveCard(),
+      ],
+    );
+  }
+}
+
+class _MessageCard extends StatelessWidget {
+  const _MessageCard({
+    required this.text,
+    required this.onClose,
+    this.showSettings = false,
+  });
+  final String text;
+  final VoidCallback onClose;
+  final bool showSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_rounded, color: scheme.onTertiaryContainer, size: 28),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(text,
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onTertiaryContainer)),
+              ),
+              IconButton(
+                tooltip: 'Close',
+                onPressed: onClose,
+                icon: Icon(Icons.close_rounded, color: scheme.onTertiaryContainer),
+              ),
+            ],
+          ),
+          if (showSettings)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: AppPermissions.openSettings,
+                icon: const Icon(Icons.settings_rounded),
+                label: const Text('Open settings'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConnectCard extends ConsumerWidget {
+  const _ConnectCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final robot = ref.watch(robotControllerProvider);
+    final ctrl = ref.read(robotControllerProvider.notifier);
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: EggColors.robot),
+              onPressed: robot.link == RobotLink.connecting
+                  ? null
+                  : (robot.scanning ? ctrl.stopScan : ctrl.startScan),
+              icon: robot.scanning
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 3, color: Colors.white))
+                  : const Icon(Icons.radar_rounded, size: 30),
+              label: Text(robot.scanning ? 'Searching… tap to stop' : 'Find my robot'),
+            ),
+            if (robot.link == RobotLink.connecting) ...[
+              const SizedBox(height: 16),
+              const LinearProgressIndicator(minHeight: 8),
+              const SizedBox(height: 8),
+              Text('Connecting to ${robot.deviceName ?? 'robot'}…',
+                  style: theme.textTheme.bodyLarge),
+            ],
+            if (robot.found.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text('Tap your robot:', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 10),
+              for (final r in robot.found) ...[
+                FeatureTile(
+                  icon: Icons.egg_rounded,
+                  color: EggColors.robot,
+                  title: r.name,
+                  subtitle: 'Signal ${'●' * r.bars}${'○' * (4 - r.bars)}',
+                  onTap: () => ctrl.connect(r),
+                ),
+                const SizedBox(height: 10),
+              ],
+            ] else if (!robot.scanning && robot.link == RobotLink.disconnected) ...[
+              const SizedBox(height: 14),
+              Text(
+                'Turn the robot on, keep it close, then tap "Find my robot".',
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConnectedCard extends ConsumerWidget {
+  const _ConnectedCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final robot = ref.watch(robotControllerProvider);
+    final ctrl = ref.read(robotControllerProvider.notifier);
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: robot.touched
+                    ? EggColors.rose.withValues(alpha: 0.25)
+                    : theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    robot.touched ? Icons.favorite_rounded : Icons.touch_app_rounded,
+                    size: 36,
+                    color: robot.touched ? EggColors.rose : theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      robot.touched
+                          ? 'Someone is patting me!'
+                          : 'Head pats today: ${robot.touchCount}',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => ctrl.send(RobotCommand.wiggle),
+                    icon: const Icon(Icons.celebration_rounded),
+                    label: const Text('Wiggle'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: ctrl.disconnect,
+                    icon: const Icon(Icons.link_off_rounded),
+                    label: const Text('Disconnect'),
+                  ),
+                ),
+              ],
+            ),
+            if (robot.firmware != null && robot.firmware!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text('Firmware ${robot.firmware}',
+                    style: theme.textTheme.bodySmall),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Live ESP32-CAM view with play/stop and address editing. Reused by Vision.
+class CamCard extends ConsumerWidget {
+  const CamCard({super.key, this.overlay});
+
+  /// Optional painter layer drawn over the image (pose skeleton etc.).
+  final Widget? overlay;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cam = ref.watch(espCamProvider);
+    final ctrl = ref.read(espCamProvider.notifier);
+    final theme = Theme.of(context);
+    final on = cam.status == CamStatus.live || cam.status == CamStatus.connecting;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 4 / 3,
+            child: Container(
+              color: const Color(0xFF1E1B26),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (cam.frame != null && cam.status == CamStatus.live)
+                    Image.memory(cam.frame!,
+                        gaplessPlayback: true, fit: BoxFit.contain)
+                  else
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            cam.status == CamStatus.error
+                                ? Icons.videocam_off_rounded
+                                : Icons.videocam_rounded,
+                            size: 56,
+                            color: Colors.white70,
+                          ),
+                          const SizedBox(height: 10),
+                          if (cam.status == CamStatus.connecting)
+                            const CircularProgressIndicator(color: Colors.white)
+                          else
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                              child: Text(
+                                cam.error ?? 'Camera is off',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 18),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (overlay != null && cam.status == CamStatus.live) overlay!,
+                  if (cam.status == CamStatus.live)
+                    Positioned(
+                      left: 12,
+                      top: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text('LIVE  ${cam.fps.toStringAsFixed(0)} fps',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: on ? theme.colorScheme.error : EggColors.robot),
+                    onPressed: on ? ctrl.stop : ctrl.start,
+                    icon: Icon(on ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 30),
+                    label: Text(on ? 'Stop' : 'Show camera'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                IconButton.filledTonal(
+                  iconSize: 30,
+                  padding: const EdgeInsets.all(16),
+                  tooltip: 'Camera address',
+                  onPressed: () => _editUrl(context, ref, cam.url),
+                  icon: const Icon(Icons.edit_rounded),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editUrl(BuildContext context, WidgetRef ref, String current) async {
+    final controller = TextEditingController(text: current);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Camera address'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Shown on the ESP32-CAM serial monitor when it starts.'),
+            const SizedBox(height: 14),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.url,
+              style: const TextStyle(fontSize: 18),
+              decoration: const InputDecoration(
+                hintText: 'http://192.168.1.50:81/stream',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: const Text('Save')),
+        ],
+      ),
+    );
+    if (result != null && result.trim().isNotEmpty) {
+      await ref.read(espCamProvider.notifier).setUrl(result);
+    }
+  }
+}
+
+class _DriveCard extends ConsumerWidget {
+  const _DriveCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final robot = ref.watch(robotControllerProvider);
+    final ctrl = ref.read(robotControllerProvider.notifier);
+    final theme = Theme.of(context);
+    final enabled = robot.connected;
+
+    Widget pad(DriveDirection d, IconData icon, String label) => _HoldButton(
+          icon: icon,
+          label: label,
+          enabled: enabled,
+          active: robot.driving == d,
+          onStart: () => ctrl.startDrive(d),
+          onStop: ctrl.stopDrive,
+        );
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            if (!enabled)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Text('Connect the robot to drive.',
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ),
+            Text('Hold an arrow to move. Let go to stop.',
+                style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 16),
+            pad(DriveDirection.forward, Icons.arrow_upward_rounded, 'Forward'),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                pad(DriveDirection.left, Icons.arrow_back_rounded, 'Left'),
+                const SizedBox(width: 12),
+                _StopButton(onPressed: enabled ? ctrl.stopDrive : null),
+                const SizedBox(width: 12),
+                pad(DriveDirection.right, Icons.arrow_forward_rounded, 'Right'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            pad(DriveDirection.backward, Icons.arrow_downward_rounded, 'Back'),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                const Icon(Icons.speed_rounded, size: 30),
+                const SizedBox(width: 8),
+                Text('Speed', style: theme.textTheme.titleMedium),
+                Expanded(
+                  child: Slider(
+                    value: robot.speed.toDouble(),
+                    min: 10,
+                    max: 100,
+                    divisions: 9,
+                    label: '${robot.speed}',
+                    onChanged: (v) => ctrl.setSpeed(v.round()),
+                  ),
+                ),
+                SizedBox(
+                  width: 48,
+                  child: Text('${robot.speed}', style: theme.textTheme.titleMedium),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HoldButton extends StatelessWidget {
+  const _HoldButton({
+    required this.icon,
+    required this.label,
+    required this.enabled,
+    required this.active,
+    required this.onStart,
+    required this.onStop,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool enabled;
+  final bool active;
+  final VoidCallback onStart;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = enabled ? EggColors.robot : Theme.of(context).disabledColor;
+    return Semantics(
+      button: true,
+      label: 'Move $label',
+      child: GestureDetector(
+        onTapDown: enabled ? (_) => onStart() : null,
+        onTapUp: enabled ? (_) => onStop() : null,
+        onTapCancel: enabled ? onStop : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: active ? color : color.withValues(alpha: 0.15),
+            border: Border.all(color: color, width: 3),
+            boxShadow: active
+                ? [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 18)]
+                : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 44, color: active ? Colors.white : color),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: active ? Colors.white : color)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StopButton extends StatelessWidget {
+  const _StopButton({required this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 96,
+      height: 96,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          shape: const CircleBorder(),
+          padding: EdgeInsets.zero,
+          backgroundColor: scheme.error,
+          foregroundColor: scheme.onError,
+        ),
+        onPressed: onPressed,
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.stop_rounded, size: 44),
+            Text('STOP', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+          ],
+        ),
+      ),
+    );
+  }
+}

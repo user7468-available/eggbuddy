@@ -1,4 +1,4 @@
-﻿name: egg_buddy
+name: egg_buddy
 description: "EggBuddy - companion robot app for elderly users (free testing version)."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -52,6 +52,7 @@ dependencies:
   intl: ^0.20.3
   flutter_tts: ^4.2.5
   path_provider: ^2.1.6
+  device_info_plus: ^13.3.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

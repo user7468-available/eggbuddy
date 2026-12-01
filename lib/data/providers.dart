@@ -3,7 +3,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'db/app_database.dart';
 import 'repositories/auth_repository.dart';
+import 'repositories/event_repository.dart';
 import 'sqlite/sqlite_auth_repository.dart';
+import 'sqlite/sqlite_event_repository.dart';
 
 /// ---------------------------------------------------------------------------
 /// Data layer wiring. To move to Firebase later, implement the abstract
@@ -26,4 +28,8 @@ final authRepositoryProvider = Provider<AuthRepository>(
     ref.watch(appDatabaseProvider),
     ref.watch(sharedPreferencesProvider),
   ),
+);
+
+final eventRepositoryProvider = Provider<EventRepository>(
+  (ref) => SqliteEventRepository(ref.watch(appDatabaseProvider)),
 );

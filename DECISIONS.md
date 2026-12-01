@@ -40,3 +40,21 @@ easy to change later; the "where" column points at the code.
 |---|---|
 | Gemini key lives in `env/.env` (git-ignored), loaded with `flutter_dotenv` as an optional asset; `env/.env.example` is committed | Brief asks for a git-ignored `.env`. The folder asset means a fresh clone still builds even without the file |
 | ⚠️ The key is bundled inside the APK | Acceptable only for this free testing version. Before release, move Gemini calls behind a backend/Firebase function |
+
+## Phase 2 – Robot control
+
+| Decision | Why |
+|---|---|
+| BLE UUIDs = Nordic UART Service (`6e400001/2/3-b5a3-f393-e0a9-e50e24dcca9e`) | Well-known; you can test the robot with *nRF Connect* or *Serial Bluetooth Terminal* without the app |
+| Text commands `F:50`, `B:50`, `L:50`, `R:50`, `S`, `W` (wiggle), `P` (ping); events `T:1`/`T:0`, `HELLO:…`, `OK:…`, `PONG`, `ERR:…` | Human-readable, easy to debug in a serial log. Full spec in `lib/features/robot/ble_protocol.dart` and the sketch header |
+| **Hold-to-move D-pad** (big round buttons + big STOP) instead of a joystick | Easier and safer for elderly hands; letting go stops the robot |
+| App repeats the move command every 250 ms; firmware stops if nothing arrives for 1 s | Dead-man safety: if the phone drops, locks or crashes, the robot stops |
+| One 360° servo: F/B = spin CW/CCW, L/R = slower CCW/CW. `USE_TWO_SERVOS 1` in the sketch turns it into a differential drive (2nd servo on GPIO 14) | The brief has a single servo, which can't steer on its own; the switch makes adding a second one a one-line change |
+| Pins: servo GPIO 13, TTP223 GPIO 4, LED GPIO 2 (on-board) | Validated with the ESP32 pin checker: no flash/strapping conflicts (GPIO 2 warning is fine, it's the on-board LED) |
+| `License.nonprofit` passed to flutter_blue_plus `connect()` | flutter_blue_plus 2.x requires a license flag; this is a free personal/testing project. **A commercial product needs a paid flutter_blue_plus license** |
+| Scan filter: advertised service UUID **or** name "EggBuddy" | Finds the robot even if one of the two is missing from the advert |
+| Own MJPEG parser (finds JPEG `FFD8…FFD9` markers) over `package:http` instead of an MJPEG package | No unmaintained dependency; frames are shared with Vision; unit-tested in `test/robot_protocol_test.dart` |
+| ESP32-CAM: router mode first, falls back to its own hotspot `EggBuddy-Cam` (192.168.4.1) after 15 s. Stream on port 81 `/stream` | Works at home and anywhere without a router. Default app URL is the hotspot address; change it with the ✎ button |
+| `android:usesCleartextTraffic="true"` | The ESP32-CAM only speaks plain HTTP on the local network |
+| Robot touch events are written to the daily log as "Head pat" | Brief: log every detection event |
+| Fixed Flutter template bug: added `org.jetbrains.kotlin.android` plugin to `android/app/build.gradle.kts` | The generated file used a `kotlin {}` block without applying the plugin, so Gradle failed |
