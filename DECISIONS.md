@@ -117,3 +117,11 @@ easy to change later; the "where" column points at the code.
 | Robot (BLE), ESP32-CAM and Vision (ML Kit) are shown but disabled on the web with a "works in the Android app" note | Web Bluetooth/ML Kit aren't available; an https page can't load the camera's plain-http stream |
 | **Gemini is always off on the web, `env/.env` is not loaded, and `assets/env` is stripped from the published copy** | A shared link would expose the API key to anyone. The web preview uses the built-in activity bank |
 | Published as a private claude.ai Artifact (share it from the Share menu). `.bin`/`.frag` assets are left out: the web engine reads `AssetManifest.bin.json`, and the two shaders are Android-only effects | Free hosting with no extra account |
+
+## Release APK
+
+| Decision | Why |
+|---|---|
+| R8 minify/shrink **off** for release (`isMinifyEnabled = false`) | With R8 on, the release APK crashed at start: it stripped classes ML Kit and WorkManager create by reflection. Found by installing the release build on the emulator. Re-enable later with proper keep rules if size matters |
+| `flutter build apk --release --split-per-abi`, share the **arm64-v8a** APK | Smaller download; almost every phone from the last ~7 years is arm64. Very old 32-bit phones need the armeabi-v7a file |
+| Release is signed with the debug key | Fine for sending to friends to test. Play Store needs a real upload key |

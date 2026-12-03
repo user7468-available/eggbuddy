@@ -36,6 +36,11 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // R8 shrinking strips classes ML Kit and WorkManager load by
+            // reflection, so the release APK crashed on start. Keep it off
+            // for this testing version (APK is a bit larger).
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
