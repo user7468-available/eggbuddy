@@ -1,0 +1,51 @@
+name: Build iOS app (unsigned .ipa for sideloading)
+
+# Builds an unsigned EggBuddy.ipa on a free GitHub macOS runner.
+# Install it on an iPhone with Sideloadly or AltStore using a free Apple ID
+# (re-install every 7 days). See IPHONE_INSTALL.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'ios/**'
+      - 'pubspec.*'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - run: flutter pub get
+
+      - run: flutter test
+
+      - name: Build iOS (no code signing)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry EggBuddy.ipa Payload
+          ls -lh EggBuddy.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EggBuddy-ios
+          path: EggBuddy.ipa
+          retention-days: 30

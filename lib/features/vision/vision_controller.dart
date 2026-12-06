@@ -282,7 +282,9 @@ class VisionController extends Notifier<VisionState> {
       desc,
       ResolutionPreset.medium,
       enableAudio: false,
-      imageFormatGroup: ImageFormatGroup.nv21,
+      // ML Kit wants NV21 on Android and BGRA on iOS.
+      imageFormatGroup:
+          Platform.isIOS ? ImageFormatGroup.bgra8888 : ImageFormatGroup.nv21,
     );
     await ctrl.initialize();
     _camera = ctrl;
@@ -310,9 +312,14 @@ class VisionController extends Notifier<VisionState> {
       CameraImage img, CameraDescription desc, CameraController ctrl) {
     if (_busy) return;
     final dev = _orientationDeg[ctrl.value.deviceOrientation] ?? 0;
-    final rotationDeg = desc.lensDirection == CameraLensDirection.front
-        ? (desc.sensorOrientation + dev) % 360
-        : (desc.sensorOrientation - dev + 360) % 360;
+    final int rotationDeg;
+    if (Platform.isIOS) {
+      rotationDeg = desc.sensorOrientation;
+    } else {
+      rotationDeg = desc.lensDirection == CameraLensDirection.front
+          ? (desc.sensorOrientation + dev) % 360
+          : (desc.sensorOrientation - dev + 360) % 360;
+    }
     final rotation = InputImageRotationValue.fromRawValue(rotationDeg) ??
         InputImageRotation.rotation0deg;
     if (img.planes.isEmpty) return;
@@ -322,7 +329,7 @@ class VisionController extends Notifier<VisionState> {
       metadata: InputImageMetadata(
         size: Size(img.width.toDouble(), img.height.toDouble()),
         rotation: rotation,
-        format: InputImageFormat.nv21,
+        format: Platform.isIOS ? InputImageFormat.bgra8888 : InputImageFormat.nv21,
         bytesPerRow: plane.bytesPerRow,
       ),
     );
