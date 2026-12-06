@@ -55,3 +55,4 @@ env/.env
 
 # Shared APK copies
 *.apk
+*.ipa
