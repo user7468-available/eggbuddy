@@ -161,12 +161,17 @@ static esp_err_t captureHandler(httpd_req_t* req) {
 }
 
 static esp_err_t indexHandler(httpd_req_t* req) {
+  // No live <img> here on purpose: the stream serves ONE client at a time,
+  // so an open browser tab would block the app. Show a still + a link.
   String html =
       "<!doctype html><html><head><meta name=viewport content='width=device-width'>"
       "<title>EggBuddy Cam</title></head><body style='font-family:sans-serif'>"
       "<h1>EggBuddy Cam</h1><p>Stream URL for the app:</p><pre>http://" +
-      ipText + ":81/stream</pre><img src='http://" + ipText +
-      ":81/stream' style='width:100%;max-width:640px'></body></html>";
+      ipText + ":81/stream</pre>"
+      "<p><img src='/capture' style='width:100%;max-width:640px'></p>"
+      "<p>Camera works if you see a picture above. "
+      "<b>Close this tab before opening the camera in the app</b> "
+      "(the live stream allows one viewer at a time).</p></body></html>";
   httpd_resp_set_type(req, "text/html");
   return httpd_resp_send(req, html.c_str(), html.length());
 }

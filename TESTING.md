@@ -118,7 +118,7 @@ Install **nRF Connect** on the phone → scan → connect to *EggBuddy* → the 
    Stream URL for the app: http://192.168.x.x:81/stream
    ```
    No router found after 15 s? It starts hotspot **EggBuddy-Cam** (password `eggbuddy123`), URL `http://192.168.4.1:81/stream`.
-5. Check in the phone's browser: open `http://<ip>/` — you should see the live picture.
+5. Check in the phone's browser: open `http://<ip>/` — you should see a still picture. **Then close that tab:** the live stream serves one viewer at a time, so an open tab blocks the app.
 
 ### In the app
 
