@@ -1,0 +1,88 @@
+/// Core types for the levelled brain games on the Play tab.
+///
+/// Every game has three difficulties, each with [levelsPerDifficulty] levels.
+/// A level is scored 0-3 stars; 1 star unlocks the next level.
+library;
+
+const levelsPerDifficulty = 5;
+
+enum GameId {
+  quiz('Quiz', 'Pick the right answer.'),
+  pairs('Match pairs', 'Flip two cards to find a pair.'),
+  oddOneOut('Odd one out', 'Find the one that does not belong.'),
+  math('Quick math', 'Easy sums, no rush.'),
+  saying('Finish the saying', 'Complete the well-known saying.'),
+  memory('Memory words', 'Remember the words, then pick them out.'),
+  opposites('Opposites', 'Find the word that means the opposite.'),
+  sequence('What comes next?', 'Spot the pattern.'),
+  scramble('Word scramble', 'Find the word in the mixed-up letters.'),
+  colours('Colour sequence', 'Watch the colours light up, then copy them.');
+
+  const GameId(this.label, this.blurb);
+  final String label;
+  final String blurb;
+
+  static GameId? tryParse(String? s) {
+    for (final g in GameId.values) {
+      if (g.name == s) return g;
+    }
+    return null;
+  }
+}
+
+enum Difficulty {
+  easy('Easy'),
+  medium('Medium'),
+  hard('Hard');
+
+  const Difficulty(this.label);
+  final String label;
+
+  Difficulty? get easier => index == 0 ? null : Difficulty.values[index - 1];
+  Difficulty? get harder =>
+      index == Difficulty.values.length - 1 ? null : Difficulty.values[index + 1];
+
+  static Difficulty? tryParse(String? s) {
+    for (final d in Difficulty.values) {
+      if (d.name == s) return d;
+    }
+    return null;
+  }
+}
+
+/// One multiple-choice question (quiz, saying, odd one out, math).
+class ChoiceRound {
+  const ChoiceRound({
+    required this.prompt,
+    required this.choices,
+    required this.answer,
+    this.explain,
+  });
+
+  final String prompt;
+  final List<String> choices;
+  final String answer;
+
+  /// Short kind sentence shown after answering.
+  final String? explain;
+}
+
+/// Stars for a percentage score: 50% = 1, 80% = 2, 100% = 3.
+int starsForPercent(int percent) {
+  if (percent >= 100) return 3;
+  if (percent >= 80) return 2;
+  if (percent >= 50) return 1;
+  return 0;
+}
+
+/// Match pairs has no "wrong" answers, so stars come from turns used.
+/// Finishing always earns at least 1 star.
+int starsForPairs({required int pairs, required int turns}) {
+  if (turns <= (pairs * 1.5).ceil()) return 3;
+  if (turns <= (pairs * 2.2).ceil()) return 2;
+  return 1;
+}
+
+/// A 0-100 score for the daily log, from pairs and turns.
+int pairsPercent({required int pairs, required int turns}) =>
+    turns <= 0 ? 0 : (pairs * 100 / turns).round().clamp(0, 100);

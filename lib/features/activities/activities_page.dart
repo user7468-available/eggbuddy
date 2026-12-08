@@ -6,6 +6,10 @@ import '../../core/widgets/decor.dart';
 import '../../core/widgets/egg_mascot.dart';
 import '../../data/models/activity.dart';
 import '../home/home_shell.dart';
+import '../games/game_level_page.dart';
+import '../games/game_models.dart';
+import '../games/game_progress.dart';
+import '../games/game_ui.dart';
 import 'activities_controller.dart';
 import 'play_screens.dart';
 
@@ -32,6 +36,7 @@ class ActivitiesPage extends ConsumerWidget {
     final ctrl = ref.read(activitiesProvider.notifier);
     final theme = Theme.of(context);
     final p = plan.value;
+    final progress = ref.watch(gameProgressProvider);
 
     return PageScaffold(
       title: 'Play',
@@ -82,6 +87,10 @@ class ActivitiesPage extends ConsumerWidget {
             ),
           ],
         ),
+        if (progress.lastGame != null) ...[
+          _ContinueTile(game: progress.lastGame!, progress: progress),
+          const SizedBox(height: 14),
+        ],
         if (p == null && plan.isLoading)
           const Padding(
             padding: EdgeInsets.all(32),
@@ -93,16 +102,32 @@ class ActivitiesPage extends ConsumerWidget {
             const SizedBox(height: 14),
           ],
         const SizedBox(height: 10),
-        const SectionTitle('Or choose', color: EggColors.activities),
+        const SectionTitle('Brain games', color: EggColors.activities),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: GameId.values.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            // Fixed height that grows with the phone's text size setting.
+            mainAxisExtent: 80 + 100 * MediaQuery.textScalerOf(context).scale(1),
+          ),
+          itemBuilder: (_, i) => _GameCard(game: GameId.values[i]),
+        ),
+        const SizedBox(height: 20),
+        const SectionTitle('Talk and move', color: EggColors.activities),
         GridView.count(
-          crossAxisCount: 3,
+          crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          childAspectRatio: 0.85,
-          children: [
-            for (final k in ActivityKind.values) _QuickPick(kind: k),
+          childAspectRatio: 1.15,
+          children: const [
+            _QuickPick(kind: ActivityKind.question),
+            _QuickPick(kind: ActivityKind.exercise),
           ],
         ),
       ],
@@ -172,6 +197,86 @@ class _QuickPick extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _GameCard extends ConsumerWidget {
+  const _GameCard({required this.game});
+  final GameId game;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final progress = ref.watch(gameProgressProvider);
+    final d = progress.difficultyFor(game);
+    final stars = progress.totalStars(game, d);
+    final played = stars > 0 || progress.lastDifficulty.containsKey(game.name);
+    final c = game.color;
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      label: '${game.label}, ${d.label} level ${progress.currentLevel(game, d)}',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => GameLevelPage(game: game))),
+          child: Ink(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: c.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: c.withValues(alpha: 0.5), width: 1.5),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: c,
+                  child: Icon(game.icon, color: Colors.white, size: 26),
+                ),
+                const SizedBox(height: 8),
+                Text(game.label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.15)),
+                const SizedBox(height: 2),
+                Text(
+                  played ? '${d.label} · Level ${progress.currentLevel(game, d)}' : 'New',
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+                if (played)
+                  Text('★ $stars / ${levelsPerDifficulty * 3}',
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w800, color: starColor)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ContinueTile extends StatelessWidget {
+  const _ContinueTile({required this.game, required this.progress});
+  final GameId game;
+  final GameProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = progress.difficultyFor(game);
+    final level = progress.currentLevel(game, d);
+    return FeatureTile(
+      icon: game.icon,
+      color: game.color,
+      title: 'Continue: ${game.label}',
+      subtitle: '${d.label} · Level $level',
+      onTap: () => openGame(context, game, d, level),
     );
   }
 }
