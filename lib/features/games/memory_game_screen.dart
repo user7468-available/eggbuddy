@@ -149,7 +149,7 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
           ),
           const SizedBox(height: 22),
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: c),
+            style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
             onPressed: _start,
             icon: const Icon(Icons.play_arrow_rounded, size: 30),
             label: const Text('I\'m ready'),
@@ -204,7 +204,7 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: c),
+            style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
             onPressed: _picked.isEmpty ? null : _check,
             icon: const Icon(Icons.check_rounded, size: 30),
             label: const Text('Check my answers'),

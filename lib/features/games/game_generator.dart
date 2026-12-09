@@ -59,7 +59,8 @@ class GameGenerator {
       for (final q in picked)
         ChoiceRound(
           prompt: switch (kind) {
-            'saying' => 'Finish the saying:\n"${q.question}"',
+            // Non-breaking space keeps "…" on the same line as the last word.
+            'saying' => 'Finish the saying:\n"${q.question.replaceAll(' …', ' …')}"',
             'opposite' => 'What is the opposite of\n"${q.question.toUpperCase()}"?',
             _ => q.question,
           },

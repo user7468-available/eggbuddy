@@ -112,7 +112,7 @@ class ActivitiesPage extends ConsumerWidget {
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
             // Fixed height that grows with the phone's text size setting.
-            mainAxisExtent: 80 + 100 * MediaQuery.textScalerOf(context).scale(1),
+            mainAxisExtent: 64 + 96 * MediaQuery.textScalerOf(context).scale(1),
           ),
           itemBuilder: (_, i) => _GameCard(game: GameId.values[i]),
         ),

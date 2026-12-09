@@ -227,6 +227,8 @@ class _Card extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
+      excludeSemantics: true,
+      onTap: onTap,
       label: faceUp ? card.name : 'Hidden card',
       child: GestureDetector(
         onTap: onTap,

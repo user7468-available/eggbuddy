@@ -38,6 +38,7 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
   bool _finished = false;
   int _stars = 0;
   GameSuggestion? _suggestion;
+  final _scroll = ScrollController();
 
   ChoiceRound get _round => _rounds[_index];
 
@@ -51,6 +52,7 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
 
   @override
   void dispose() {
+    _scroll.dispose();
     ref.read(speechProvider.notifier).stop();
     super.dispose();
   }
@@ -72,6 +74,13 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
     });
     ref.read(speechProvider.notifier).say(
         right ? 'Correct!' : 'Not quite. The answer is ${_round.answer}.');
+    // Bring the feedback into view.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(_scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      }
+    });
   }
 
   Future<void> _next() async {
@@ -80,6 +89,7 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
         _index++;
         _picked = null;
       });
+      if (_scroll.hasClients) _scroll.jumpTo(0);
       _read();
       return;
     }
@@ -134,6 +144,28 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
       level: widget.level,
       subtitle: 'Question ${_index + 1} of ${_rounds.length}',
       mood: !answered ? EggMood.neutral : (right ? EggMood.happy : EggMood.surprised),
+      controller: _scroll,
+      bottom: Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: _read,
+            icon: const Icon(Icons.volume_up_rounded),
+            label: const Text('Read'),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 2,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
+            onPressed: answered ? _next : null,
+            icon: Icon(isLast ? Icons.star_rounded : Icons.arrow_forward_rounded),
+            label: Text(isLast ? 'See my stars' : 'Next'),
+          ),
+        ),
+      ],
+    ),
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(8),
@@ -187,27 +219,6 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
           ),
           const SizedBox(height: 16),
         ],
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _read,
-                icon: const Icon(Icons.volume_up_rounded),
-                label: const Text('Read'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: c),
-                onPressed: answered ? _next : null,
-                icon: Icon(isLast ? Icons.star_rounded : Icons.arrow_forward_rounded),
-                label: Text(isLast ? 'See my stars' : 'Next'),
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -241,6 +252,8 @@ class _AnswerButton extends StatelessWidget {
     };
     return Semantics(
       button: true,
+      excludeSemantics: true,
+      onTap: state == _AnswerState.open ? onTap : null,
       label: text,
       child: Material(
         color: Colors.transparent,

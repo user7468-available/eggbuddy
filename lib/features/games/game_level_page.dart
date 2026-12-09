@@ -129,19 +129,24 @@ class GameLevelPage extends ConsumerWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 22),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: c),
-                onPressed: () => openGame(context, game, d, current),
-                icon: const Icon(Icons.play_arrow_rounded, size: 32),
-                label: Text('Play level $current'),
-              ),
               const SizedBox(height: 10),
+              const SizedBox(height: 14),
               Text('Get 1 star to open the next level.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium
                       ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
+            onPressed: () => openGame(context, game, d, current),
+            icon: const Icon(Icons.play_arrow_rounded, size: 32),
+            label: Text('Play level $current'),
           ),
         ),
       ),
@@ -169,6 +174,8 @@ class _DifficultyButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
+      excludeSemantics: true,
+      onTap: onTap,
       selected: selected,
       label: '$label, $stars stars',
       child: Material(
@@ -228,6 +235,8 @@ class _LevelTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: unlocked,
+      excludeSemantics: true,
+      onTap: unlocked ? onTap : null,
       label: unlocked ? 'Level $level, $stars stars' : 'Level $level, locked',
       child: Opacity(
         opacity: unlocked ? 1 : 0.45,

@@ -193,6 +193,37 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
       level: widget.level,
       subtitle: 'Round ${_round + 1} of $total',
       mood: _step == _Step.watch ? EggMood.surprised : EggMood.happy,
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_step == _Step.ready)
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
+              onPressed: _startRound,
+              icon: const Icon(Icons.play_arrow_rounded, size: 30),
+              label: const Text('Start'),
+            ),
+          if (_step == _Step.feedback)
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
+              onPressed: _next,
+              icon: Icon(_round + 1 < total ? Icons.arrow_forward_rounded : Icons.star_rounded),
+              label: Text(_round + 1 < total ? 'Next round' : 'See my stars'),
+            ),
+          if (_step == _Step.copy)
+            OutlinedButton.icon(
+              onPressed: () {
+                setState(() => _tapped = 0);
+                _timer?.cancel();
+                setState(() => _step = _Step.watch);
+                _play(0);
+              },
+              icon: const Icon(Icons.replay_rounded),
+              label: const Text('Show me again'),
+            ),
+        ],
+      ),
       children: [
         Container(
           padding: const EdgeInsets.all(16),
@@ -213,10 +244,13 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 14,
           crossAxisSpacing: 14,
+          childAspectRatio: 1.4,
           children: [
             for (var i = 0; i < _pads.length; i++)
               Semantics(
                 button: true,
+                excludeSemantics: true,
+                onTap: () => _tap(i),
                 label: _pads[i].name,
                 child: GestureDetector(
                   onTap: () => _tap(i),
@@ -252,32 +286,6 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
               ),
           ],
         ),
-        const SizedBox(height: 18),
-        if (_step == _Step.ready)
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: c),
-            onPressed: _startRound,
-            icon: const Icon(Icons.play_arrow_rounded, size: 30),
-            label: const Text('Start'),
-          ),
-        if (_step == _Step.feedback)
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: c),
-            onPressed: _next,
-            icon: Icon(_round + 1 < total ? Icons.arrow_forward_rounded : Icons.star_rounded),
-            label: Text(_round + 1 < total ? 'Next round' : 'See my stars'),
-          ),
-        if (_step == _Step.copy)
-          OutlinedButton.icon(
-            onPressed: () {
-              setState(() => _tapped = 0);
-              _timer?.cancel();
-              setState(() => _step = _Step.watch);
-              _play(0);
-            },
-            icon: const Icon(Icons.replay_rounded),
-            label: const Text('Show me again'),
-          ),
       ],
     );
   }

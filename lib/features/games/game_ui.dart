@@ -91,6 +91,8 @@ class GameScaffold extends StatelessWidget {
     required this.subtitle,
     required this.children,
     this.mood = EggMood.happy,
+    this.bottom,
+    this.controller,
   });
 
   final GameId game;
@@ -99,6 +101,10 @@ class GameScaffold extends StatelessWidget {
   final String subtitle;
   final List<Widget> children;
   final EggMood mood;
+
+  /// Buttons pinned to the bottom of the screen so they never scroll away.
+  final Widget? bottom;
+  final ScrollController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -118,6 +124,7 @@ class GameScaffold extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: ListView(
+            controller: controller,
             padding: const EdgeInsets.fromLTRB(18, 4, 18, 32),
             children: [
               GradientHeader(
@@ -133,6 +140,15 @@ class GameScaffold extends StatelessWidget {
           ),
         ),
       ),
+      bottomNavigationBar: bottom == null
+          ? null
+          : SafeArea(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+                color: Theme.of(context).scaffoldBackgroundColor,
+                child: bottom,
+              ),
+            ),
     );
   }
 }
@@ -243,11 +259,10 @@ class GameResultView extends ConsumerWidget {
               ),
               child: Text(news, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
             ),
-            ...details,
             const SizedBox(height: 18),
             if (suggestion == GameSuggestion.tryEasier && easier != null) ...[
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: c),
+                style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
                 onPressed: () => _switchTo(context, ref, easier),
                 icon: const Icon(Icons.south_rounded),
                 label: Text('Try ${easier.label} instead'),
@@ -256,7 +271,7 @@ class GameResultView extends ConsumerWidget {
             ],
             if (suggestion == GameSuggestion.tryHarder && harder != null) ...[
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: c),
+                style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
                 onPressed: () => _switchTo(context, ref, harder),
                 icon: const Icon(Icons.north_rounded),
                 label: Text('Ready for ${harder.label}?'),
@@ -265,7 +280,7 @@ class GameResultView extends ConsumerWidget {
             ],
             if (passed && !isLast) ...[
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: c),
+                style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
                 onPressed: () => openGame(context, game, difficulty, level + 1, replace: true),
                 icon: const Icon(Icons.arrow_forward_rounded, size: 30),
                 label: const Text('Next level'),
@@ -274,7 +289,7 @@ class GameResultView extends ConsumerWidget {
             ],
             if (passed && isLast && harder != null && suggestion != GameSuggestion.tryHarder) ...[
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: c),
+                style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
                 onPressed: () => _switchTo(context, ref, harder),
                 icon: const Icon(Icons.north_rounded),
                 label: Text('Try ${harder.label}'),
@@ -295,6 +310,7 @@ class GameResultView extends ConsumerWidget {
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            ...details,
           ],
         ),
       ),
