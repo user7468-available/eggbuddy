@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings_controller.dart';
 import '../../core/theme.dart';
+import '../../core/update/update_ui.dart';
 import '../../core/widgets/decor.dart';
 import '../auth/auth_controller.dart';
 import 'tabs.dart';
@@ -22,6 +23,12 @@ class HomeShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(homeTabProvider);
+    return UpdateCheckOnStart(
+      child: _buildScaffold(ref, tab),
+    );
+  }
+
+  Widget _buildScaffold(WidgetRef ref, HomeTab tab) {
     return Scaffold(
       body: WarmBackground(
         accent: tab.color,
@@ -55,6 +62,10 @@ class HomeShell extends ConsumerWidget {
 
 /// Bottom sheet with theme and account options.
 Future<void> showSettingsSheet(BuildContext context, WidgetRef ref) {
+  // The sheet's own context and ref die when it closes; the update check
+  // runs after that, so it uses the page's.
+  final pageContext = context;
+  final pageRef = ref;
   return showModalBottomSheet(
     context: context,
     showDragHandle: true,
@@ -101,6 +112,27 @@ Future<void> showSettingsSheet(BuildContext context, WidgetRef ref) {
                   onSelectionChanged: (s) =>
                       ref.read(themeModeProvider.notifier).set(s.first),
                 ),
+                if (updatesSupported) ...[
+                  const SizedBox(height: 24),
+                  const SectionTitle('App', color: EggColors.yolkDeep),
+                  Text(
+                    'EggBuddy version '
+                    '${ref.watch(appVersionProvider).value ?? '…'}',
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 58)),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      checkForUpdate(pageContext, pageRef, manual: true);
+                    },
+                    icon: const Icon(Icons.system_update_rounded),
+                    label: const Text('Check for updates',
+                        style: TextStyle(fontSize: 17)),
+                  ),
+                ],
                 const SizedBox(height: 28),
                 OutlinedButton.icon(
                   onPressed: () async {

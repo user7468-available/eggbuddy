@@ -1,0 +1,2 @@
+- EggBuddy can now update itself: when a new version is ready, it asks you.
+- Settings shows the app version and a "Check for updates" button.
