@@ -8,6 +8,27 @@ Free testing version: no paid services, no backend.
 **Try the web preview:** see the link in this repo's *About* box (GitHub Pages).
 The web preview shows the look and the games; the robot, camera and vision features need the Android app.
 
+## Install on Android
+
+Download the APK on the phone and open it:
+
+- **Most phones:** [EggBuddy-android.apk](https://github.com/user7468-available/eggbuddy/releases/latest/download/EggBuddy-android.apk)
+- **Old 32-bit phones** (if the first one says "App not installed"): [EggBuddy-android-old-phones.apk](https://github.com/user7468-available/eggbuddy/releases/latest/download/EggBuddy-android-old-phones.apk)
+
+These links always point at the newest version. Installing over an older EggBuddy keeps all data.
+From 1.2.0 on, the app checks for updates by itself and offers to install them
+(also: Settings → *Check for updates*). All versions: [Releases](https://github.com/user7468-available/eggbuddy/releases).
+
+iPhone: see [IPHONE_INSTALL.md](IPHONE_INSTALL.md).
+
+## Releasing a new version
+
+1. Bump `version:` in `pubspec.yaml` (e.g. `1.3.0+4`) and write what's new in `RELEASE_NOTES.md` (short and plain: the app shows it to users).
+2. Commit and push to `main`, then `git tag v1.3.0 && git push origin v1.3.0`.
+3. GitHub Actions builds signed APKs and publishes the release; phones are offered the update.
+
+The APKs must always be signed with the same key (repo secret `ANDROID_KEYSTORE_BASE64`, backup kept off-repo), or phones refuse the update.
+
 ## What it does
 
 | | |
