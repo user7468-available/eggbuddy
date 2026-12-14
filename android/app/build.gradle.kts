@@ -25,6 +25,12 @@ android {
     compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
+    // MediaPipe reads its .task models straight from the APK; they must not
+    // be compressed.
+    androidResources {
+        noCompress += "task"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

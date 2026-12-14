@@ -129,7 +129,7 @@ class _VisionPageState extends ConsumerState<VisionPage> {
   }
 }
 
-/// Web preview: ML Kit runs only on Android, so explain the features.
+/// Web preview: MediaPipe runs only in the phone app, so explain the features.
 class _WebVisionPreview extends StatelessWidget {
   const _WebVisionPreview();
 
@@ -145,8 +145,8 @@ class _WebVisionPreview extends StatelessWidget {
       ),
       children: const [
         WebOnlyNotice(
-          text: 'Web preview: the camera features use Google ML Kit on the '
-              'phone, so they run in the Android app.',
+          text: 'Web preview: the camera features use Google MediaPipe on the '
+              'phone, so they run in the Android and iPhone app.',
         ),
         SizedBox(height: 18),
         FeatureTile(
@@ -257,6 +257,8 @@ class _Preview extends StatelessWidget {
     final overlay = CustomPaint(
       painter: SkeletonPainter(
         body: state.body,
+        hands: state.hands,
+        face: state.facePoints,
         mirror: state.source == VisionSource.phone &&
             mirrorPhoneSkeleton(
               ios: defaultTargetPlatform == TargetPlatform.iOS,
@@ -312,8 +314,18 @@ class _Preview extends StatelessWidget {
 
 /// Draws the detected skeleton over the camera image.
 class SkeletonPainter extends CustomPainter {
-  SkeletonPainter({required this.body, required this.mirror, required this.good});
+  SkeletonPainter({
+    required this.body,
+    required this.mirror,
+    required this.good,
+    this.hands = const [],
+    this.face,
+  });
   final Body? body;
+
+  /// MediaPipe hands (21 points each) and face (478 points).
+  final List<HandPts> hands;
+  final List<Pt>? face;
   final bool mirror;
   final bool good;
 
@@ -334,9 +346,11 @@ class SkeletonPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    Offset o(Pt p) => Offset((mirror ? 1 - p.x : p.x) * size.width, p.y * size.height);
+    _paintFace(canvas, o);
+    _paintHands(canvas, o);
     final b = body;
     if (b == null) return;
-    Offset o(Pt p) => Offset((mirror ? 1 - p.x : p.x) * size.width, p.y * size.height);
     final color = good ? const Color(0xFF7CF5E4) : const Color(0xFFFFB300);
     final line = Paint()
       ..color = color
@@ -381,9 +395,47 @@ class SkeletonPainter extends CustomPainter {
     }
   }
 
+  void _paintFace(Canvas canvas, Offset Function(Pt) o) {
+    final f = face;
+    if (f == null || f.length < faceLandmarkCount) return;
+    final line = Paint()
+      ..color = const Color(0xCCFFFFFF)
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    for (final (a, c) in faceContourConnections) {
+      canvas.drawLine(o(f[a]), o(f[c]), line);
+    }
+    final dot = Paint()..color = const Color(0x66B9F6CA);
+    for (final p in f) {
+      canvas.drawCircle(o(p), 1, dot);
+    }
+  }
+
+  void _paintHands(Canvas canvas, Offset Function(Pt) o) {
+    for (final h in hands) {
+      if (h.points.length < handLandmarkCount) continue;
+      // Like MediaPipe's hand drawing: green bones, red joints.
+      final line = Paint()
+        ..color = h.isLeft ? const Color(0xFF00E676) : const Color(0xFF76FF03)
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round;
+      final joint = Paint()..color = const Color(0xFFFF1744);
+      for (final (a, c) in handConnections) {
+        canvas.drawLine(o(h.points[a]), o(h.points[c]), line);
+      }
+      for (final p in h.points) {
+        canvas.drawCircle(o(p), 4, joint);
+      }
+    }
+  }
+
   @override
   bool shouldRepaint(covariant SkeletonPainter old) =>
-      old.body != body || old.mirror != mirror || old.good != good;
+      old.body != body ||
+      old.mirror != mirror ||
+      old.good != good ||
+      old.hands != hands ||
+      old.face != face;
 }
 
 class _ExerciseCard extends ConsumerWidget {

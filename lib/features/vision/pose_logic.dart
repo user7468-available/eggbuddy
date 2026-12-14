@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-/// Pure-Dart vision logic (no Flutter / ML Kit types) so it can be unit
+/// Pure-Dart vision logic (no Flutter / MediaPipe types) so it can be unit
 /// tested. Coordinates are normalised 0..1 over the upright image
 /// (x right, y down). "left"/"right" are the PERSON's left and right.
 
@@ -32,7 +32,7 @@ class Body {
   final Map<Lm, Pt> points;
   final DateTime time;
 
-  /// All 33 pose landmarks in MediaPipe/ML Kit order (see [poseConnections]),
+  /// All 33 pose landmarks in MediaPipe order (see [poseConnections]),
   /// for drawing the full skeleton. Empty when not available.
   final List<Pt> all;
 
@@ -453,7 +453,7 @@ class MoodReading {
   final double confidence;
 }
 
-/// ML Kit only gives smile and eye-open probabilities, so mood is an
+/// The face model gives smile and eye-open scores (MediaPipe blendshapes), so mood is an
 /// estimate: smiling = happy, eyes closed = sleepy, no smile + head down for
 /// a while = "a bit down", otherwise calm. Smoothed over a short window.
 class MoodEstimator {
@@ -486,7 +486,7 @@ class MoodEstimator {
 
 // ------------------------------------------------------- full-body skeleton
 
-/// Number of pose landmarks ML Kit returns (same set and order as MediaPipe
+/// Number of MediaPipe pose landmarks (same set and order as MediaPipe
 /// Pose: 0 nose … 32 right foot index).
 const poseLandmarkCount = 33;
 
@@ -508,9 +508,144 @@ const poseConnections = <(int, int)>[
 /// True for lines between face landmarks (drawn thinner).
 bool isFaceConnection((int, int) c) => c.$1 <= 10 && c.$2 <= 10;
 
+// ------------------------------------------------------- MediaPipe mapping
+
+/// MediaPipe Pose index of each point the rep/fall/gesture logic uses.
+const mediaPipePoseIndex = <Lm, int>{
+  Lm.nose: 0,
+  Lm.leftShoulder: 11,
+  Lm.rightShoulder: 12,
+  Lm.leftElbow: 13,
+  Lm.rightElbow: 14,
+  Lm.leftWrist: 15,
+  Lm.rightWrist: 16,
+  Lm.leftHip: 23,
+  Lm.rightHip: 24,
+  Lm.leftKnee: 25,
+  Lm.rightKnee: 26,
+  Lm.leftAnkle: 27,
+  Lm.rightAnkle: 28,
+};
+
+/// Builds a [Body] from the 33 MediaPipe pose landmarks (already normalised).
+Body bodyFromPoseLandmarks(List<Pt> all, DateTime t) {
+  final pts = <Lm, Pt>{
+    for (final e in mediaPipePoseIndex.entries)
+      if (e.value < all.length) e.key: all[e.value],
+  };
+  return Body(pts, t, all.length == poseLandmarkCount ? all : const []);
+}
+
+/// One hand: 21 MediaPipe landmarks (0 wrist, 4 thumb tip, 8 index tip,
+/// 12 middle tip, 16 ring tip, 20 pinky tip).
+class HandPts {
+  const HandPts({required this.isLeft, required this.points});
+  final bool isLeft;
+  final List<Pt> points;
+}
+
+const handLandmarkCount = 21;
+
+/// MediaPipe HAND_CONNECTIONS: palm, then each finger from base to tip.
+const handConnections = <(int, int)>[
+  // palm
+  (0, 1), (0, 5), (5, 9), (9, 13), (13, 17), (0, 17),
+  // thumb
+  (1, 2), (2, 3), (3, 4),
+  // index
+  (5, 6), (6, 7), (7, 8),
+  // middle
+  (9, 10), (10, 11), (11, 12),
+  // ring
+  (13, 14), (14, 15), (15, 16),
+  // pinky
+  (17, 18), (18, 19), (19, 20),
+];
+
+/// MediaPipe Face Landmarker gives 478 points (468 mesh + 10 iris).
+const faceLandmarkCount = 478;
+
+/// Face outline lines from MediaPipe's FACEMESH_CONTOURS (+ irises): face oval,
+/// eyebrows, eyes, irises and lips.
+const faceContourConnections = <(int, int)>[
+  // face oval
+  (10, 338), (338, 297), (297, 332), (332, 284), (284, 251), (251, 389),
+  (389, 356), (356, 454), (454, 323), (323, 361), (361, 288), (288, 397),
+  (397, 365), (365, 379), (379, 378), (378, 400), (400, 377), (377, 152),
+  (152, 148), (148, 176), (176, 149), (149, 150), (150, 136), (136, 172),
+  (172, 58), (58, 132), (132, 93), (93, 234), (234, 127), (127, 162),
+  (162, 21), (21, 54), (54, 103), (103, 67), (67, 109), (109, 10),
+  // lips
+  (61, 146), (146, 91), (91, 181), (181, 84), (84, 17), (17, 314),
+  (314, 405), (405, 321), (321, 375), (375, 291), (61, 185), (185, 40),
+  (40, 39), (39, 37), (37, 0), (0, 267), (267, 269), (269, 270),
+  (270, 409), (409, 291), (78, 95), (95, 88), (88, 178), (178, 87),
+  (87, 14), (14, 317), (317, 402), (402, 318), (318, 324), (324, 308),
+  (78, 191), (191, 80), (80, 81), (81, 82), (82, 13), (13, 312),
+  (312, 311), (311, 310), (310, 415), (415, 308),
+  // left eye
+  (263, 249), (249, 390), (390, 373), (373, 374), (374, 380), (380, 381),
+  (381, 382), (382, 362), (263, 466), (466, 388), (388, 387), (387, 386),
+  (386, 385), (385, 384), (384, 398), (398, 362),
+  // left eyebrow
+  (276, 283), (283, 282), (282, 295), (295, 285), (300, 293), (293, 334),
+  (334, 296), (296, 336),
+  // right eye
+  (33, 7), (7, 163), (163, 144), (144, 145), (145, 153), (153, 154),
+  (154, 155), (155, 133), (33, 246), (246, 161), (161, 160), (160, 159),
+  (159, 158), (158, 157), (157, 173), (173, 133),
+  // right eyebrow
+  (46, 53), (53, 52), (52, 65), (65, 55), (70, 63), (63, 105), (105, 66),
+  (66, 107),
+  // irises
+  (474, 475), (475, 476), (476, 477), (477, 474),
+  (469, 470), (470, 471), (471, 472), (472, 469),
+];
+
+/// Turns MediaPipe face blendshapes into the [FaceSample] the mood logic uses.
+///
+/// smile = mean of mouthSmileLeft/Right; eye open = 1 - eyeBlink.
+/// [headPitch] is estimated from the 3D landmarks (forehead 10, chin 152):
+/// tilting the head down moves the forehead towards the camera and the chin
+/// away, giving a negative angle (like ML Kit's headEulerAngleX).
+FaceSample faceSampleFromMediaPipe({
+  required DateTime time,
+  required Map<String, double> blendshapes,
+  double? foreheadY,
+  double? foreheadZ,
+  double? chinY,
+  double? chinZ,
+}) {
+  double? avg2(String a, String b) {
+    final x = blendshapes[a], y = blendshapes[b];
+    if (x == null && y == null) return null;
+    return ((x ?? y!) + (y ?? x!)) / 2;
+  }
+
+  double? open(String blink) {
+    final v = blendshapes[blink];
+    return v == null ? null : (1 - v).clamp(0.0, 1.0);
+  }
+
+  double? pitch;
+  if (foreheadY != null && foreheadZ != null && chinY != null && chinZ != null) {
+    final dy = chinY - foreheadY;
+    final dz = chinZ - foreheadZ;
+    if (dy.abs() > 1e-6) pitch = -math.atan2(dz, dy) * 180 / math.pi;
+  }
+
+  return FaceSample(
+    time: time,
+    smile: avg2('mouthSmileLeft', 'mouthSmileRight'),
+    leftEyeOpen: open('eyeBlinkLeft'),
+    rightEyeOpen: open('eyeBlinkRight'),
+    headPitch: pitch,
+  );
+}
+
 // ------------------------------------------------------- phone camera frames
 
-/// Rotation (degrees) of a phone-camera frame for ML Kit.
+/// Rotation (degrees) of a phone-camera frame for MediaPipe.
 ///
 /// Android hands over raw sensor frames, so the sensor and device angles are
 /// combined. The iOS camera plugin already rotates every frame to the device

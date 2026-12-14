@@ -161,6 +161,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "8.1.0"
+  eggbuddy_vision:
+    dependency: "direct main"
+    description:
+      path: "packages/eggbuddy_vision"
+      relative: true
+    source: path
+    version: "0.1.0"
   equatable:
     dependency: transitive
     description:
@@ -333,30 +340,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  google_mlkit_commons:
-    dependency: "direct main"
-    description:
-      name: google_mlkit_commons
-      sha256: "58b969da65027b6242afb38b944f5a0d3f6b90305b29d70b0cca3048a50b4263"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.3"
-  google_mlkit_face_detection:
-    dependency: "direct main"
-    description:
-      name: google_mlkit_face_detection
-      sha256: cd8d54f798e29dd90418b6580094be618278e50f2192fc392bd8e258478890b7
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.3"
-  google_mlkit_pose_detection:
-    dependency: "direct main"
-    description:
-      name: google_mlkit_pose_detection
-      sha256: e795a6f82aed703e1e39778f082938963953a654a02dd4a3611ef8ef6514e4a8
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.3"
   hooks:
     dependency: transitive
     description:

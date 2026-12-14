@@ -211,4 +211,60 @@ void main() {
       expect(Body(const {}, DateTime(2026)).all, isEmpty);
     });
   });
+
+  group('MediaPipe mapping', () {
+    test('body uses MediaPipe pose indices for the logic points', () {
+      final all = List.generate(poseLandmarkCount, (i) => Pt(i / 100, 0.5, 0.9));
+      final b = bodyFromPoseLandmarks(all, DateTime(2026));
+      expect(b[Lm.nose]!.x, closeTo(0.00, 1e-9));
+      expect(b[Lm.leftShoulder]!.x, closeTo(0.11, 1e-9));
+      expect(b[Lm.rightWrist]!.x, closeTo(0.16, 1e-9));
+      expect(b[Lm.leftHip]!.x, closeTo(0.23, 1e-9));
+      expect(b[Lm.rightAnkle]!.x, closeTo(0.28, 1e-9));
+      expect(b.all, hasLength(33));
+    });
+
+    test('hand connections cover all 21 points with 21 bones', () {
+      expect(handConnections, hasLength(21));
+      final used = {for (final (a, b) in handConnections) ...[a, b]};
+      expect(used, hasLength(handLandmarkCount));
+      expect(used.every((i) => i >= 0 && i < handLandmarkCount), isTrue);
+    });
+
+    test('face contour lines stay inside the 478 points and close the oval', () {
+      for (final (a, b) in faceContourConnections) {
+        expect(a, inInclusiveRange(0, faceLandmarkCount - 1));
+        expect(b, inInclusiveRange(0, faceLandmarkCount - 1));
+      }
+      expect(faceContourConnections.first, (10, 338));
+      expect(faceContourConnections.contains((109, 10)), isTrue);
+    });
+
+    test('mood inputs come from blendshapes', () {
+      final s = faceSampleFromMediaPipe(
+        time: DateTime(2026),
+        blendshapes: const {
+          'mouthSmileLeft': 0.8,
+          'mouthSmileRight': 0.6,
+          'eyeBlinkLeft': 0.1,
+          'eyeBlinkRight': 0.3,
+        },
+      );
+      expect(s.smile, closeTo(0.7, 1e-9));
+      expect(s.leftEyeOpen, closeTo(0.9, 1e-9));
+      expect(s.rightEyeOpen, closeTo(0.7, 1e-9));
+      expect(s.headPitch, isNull);
+    });
+
+    test('head pitch: level face ~0, head down is negative', () {
+      final level = faceSampleFromMediaPipe(
+          time: DateTime(2026), blendshapes: const {},
+          foreheadY: 0.3, foreheadZ: 0, chinY: 0.6, chinZ: 0);
+      expect(level.headPitch!, closeTo(0, 1e-9));
+      final down = faceSampleFromMediaPipe(
+          time: DateTime(2026), blendshapes: const {},
+          foreheadY: 0.3, foreheadZ: -0.05, chinY: 0.55, chinZ: 0.1);
+      expect(down.headPitch!, lessThan(-15));
+    });
+  });
 }

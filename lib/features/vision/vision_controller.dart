@@ -5,10 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:eggbuddy_vision/eggbuddy_vision.dart';
 
 import '../../core/permissions.dart';
 import '../../core/speech.dart';
@@ -48,6 +45,8 @@ class VisionState {
     this.error,
     this.permissionBlocked = false,
     this.debug,
+    this.hands = const [],
+    this.facePoints,
   });
 
   final VisionSource source;
@@ -72,8 +71,14 @@ class VisionState {
   final bool permissionBlocked;
 
   /// Diagnostic line shown under the preview while testing: frame size,
-  /// rotation sent to ML Kit and how many body points were found.
+  /// rotation sent to MediaPipe and how many body points were found.
   final String? debug;
+
+  /// Hands found by MediaPipe (21 points each), for drawing.
+  final List<HandPts> hands;
+
+  /// 478 MediaPipe face points, for drawing.
+  final List<Pt>? facePoints;
 
   EggMood get eggMood => switch (mood?.mood) {
         MoodKind.happy => EggMood.happy,
@@ -103,6 +108,8 @@ class VisionState {
     String? Function()? error,
     bool? permissionBlocked,
     String? Function()? debug,
+    List<HandPts>? hands,
+    List<Pt>? Function()? facePoints,
   }) =>
       VisionState(
         source: source ?? this.source,
@@ -125,20 +132,20 @@ class VisionState {
         error: error != null ? error() : this.error,
         permissionBlocked: permissionBlocked ?? this.permissionBlocked,
         debug: debug != null ? debug() : this.debug,
+        hands: hands ?? this.hands,
+        facePoints: facePoints != null ? facePoints() : this.facePoints,
       );
 }
 
-/// Runs ML Kit pose + face detection on the phone camera or the ESP32-CAM
-/// stream and turns the results into reps, mood, gestures and fall alerts.
+/// Runs MediaPipe pose, hand and face landmarks (eggbuddy_vision plugin) on
+/// the phone camera or the ESP32-CAM stream and turns the results into reps,
+/// mood, gestures and fall alerts.
 class VisionController extends Notifier<VisionState> {
   CameraController? _camera;
   StreamSubscription<Uint8List>? _espSub;
-  PoseDetector? _pose;
-  FaceDetector? _face;
+  Future<void>? _modelsReady;
   bool _busy = false;
   int _frame = 0;
-  int _tmpIndex = 0;
-  String? _tmpDir;
   String _frameInfo = '';
 
   RepCounter? _counter;
@@ -156,8 +163,7 @@ class VisionController extends Notifier<VisionState> {
   VisionState build() {
     ref.onDispose(() {
       _stopSources();
-      _pose?.close();
-      _face?.close();
+      if (_modelsReady != null) unawaited(EggbuddyVision.close().catchError((_) {}));
     });
     _counter = RepCounter.forType(ExerciseType.squat);
     return const VisionState();
@@ -212,20 +218,15 @@ class VisionController extends Notifier<VisionState> {
   Future<void> start() async {
     if (state.running || state.starting) return;
     state = state.copyWith(starting: true, error: () => null, permissionBlocked: false);
-    _pose ??= PoseDetector(
-      options: PoseDetectorOptions(
-        mode: PoseDetectionMode.stream,
-        model: PoseDetectionModel.base,
-      ),
-    );
-    _face ??= FaceDetector(
-      options: FaceDetectorOptions(
-        enableClassification: true,
-        performanceMode: FaceDetectorMode.fast,
-        minFaceSize: 0.15,
-      ),
-    );
     try {
+      _modelsReady ??= EggbuddyVision.init();
+      try {
+        await _modelsReady;
+      } catch (e) {
+        _modelsReady = null;
+        state = state.copyWith(error: () => 'Could not load the vision models.');
+        rethrow;
+      }
       if (state.source == VisionSource.phone) {
         await _startPhoneCamera();
       } else {
@@ -251,6 +252,8 @@ class VisionController extends Notifier<VisionState> {
       starting: false,
       cameraReady: false,
       body: () => null,
+      hands: const [],
+      facePoints: () => null,
       gestureCandidate: () => null,
       gestureProgress: 0,
     );
@@ -295,7 +298,7 @@ class VisionController extends Notifier<VisionState> {
       desc,
       ResolutionPreset.medium,
       enableAudio: false,
-      // ML Kit wants NV21 on Android and BGRA on iOS.
+      // The MediaPipe plugin takes NV21 on Android and BGRA on iOS.
       imageFormatGroup:
           Platform.isIOS ? ImageFormatGroup.bgra8888 : ImageFormatGroup.nv21,
     );
@@ -310,7 +313,6 @@ class VisionController extends Notifier<VisionState> {
     if (ref.read(espCamProvider).status != CamStatus.live) {
       await cam.start();
     }
-    _tmpDir ??= (await getTemporaryDirectory()).path;
     _espSub = cam.frames.listen(_onEspFrame);
   }
 
@@ -332,45 +334,35 @@ class VisionController extends Notifier<VisionState> {
       deviceOrientationDeg: _orientationDeg[ctrl.value.deviceOrientation] ?? 0,
       frontCamera: desc.lensDirection == CameraLensDirection.front,
     );
-    final rotation = InputImageRotationValue.fromRawValue(rotationDeg) ??
-        InputImageRotation.rotation0deg;
     if (img.planes.isEmpty) return;
     final plane = img.planes.first;
-    final input = InputImage.fromBytes(
-      bytes: plane.bytes,
-      metadata: InputImageMetadata(
-        size: Size(img.width.toDouble(), img.height.toDouble()),
-        rotation: rotation,
-        format: Platform.isIOS ? InputImageFormat.bgra8888 : InputImageFormat.nv21,
-        bytesPerRow: plane.bytesPerRow,
-      ),
-    );
     _frameInfo = '${Platform.isIOS ? 'iOS' : 'Android'} phone '
         '${img.width}x${img.height} rot $rotationDeg';
-    final upright = rotationDeg == 90 || rotationDeg == 270;
-    final w = upright ? img.height : img.width;
-    final h = upright ? img.width : img.height;
-    _process(input, w.toDouble(), h.toDouble());
+    _process((runHands, runFace) => EggbuddyVision.detect(
+          format: Platform.isIOS ? MpFormat.bgra : MpFormat.nv21,
+          bytes: plane.bytes,
+          width: img.width,
+          height: img.height,
+          bytesPerRow: plane.bytesPerRow,
+          rotation: rotationDeg,
+          timestampMs: DateTime.now().millisecondsSinceEpoch,
+          hands: runHands,
+          face: runFace,
+        ));
   }
 
   Future<void> _onEspFrame(Uint8List jpeg) async {
-    if (_busy || _tmpDir == null) return;
+    if (_busy) return;
     final size = jpegSize(jpeg);
     if (size == null) return;
-    _busy = true;
-    try {
-      // ML Kit on Android takes JPEGs via a file path.
-      _tmpIndex = (_tmpIndex + 1) % 2;
-      final file = File(p.join(_tmpDir!, 'espcam_$_tmpIndex.jpg'));
-      await file.writeAsBytes(jpeg, flush: false);
-      _busy = false;
-      _frameInfo = 'ESP32 ${size.$1}x${size.$2}';
-      await _process(InputImage.fromFilePath(file.path),
-          size.$1.toDouble(), size.$2.toDouble());
-    } catch (e) {
-      debugPrint('esp frame: $e');
-      _busy = false;
-    }
+    _frameInfo = 'ESP32 ${size.$1}x${size.$2}';
+    await _process((runHands, runFace) => EggbuddyVision.detect(
+          format: MpFormat.jpeg,
+          bytes: jpeg,
+          timestampMs: DateTime.now().millisecondsSinceEpoch,
+          hands: runHands,
+          face: runFace,
+        ));
   }
 
   // ------------------------------------------------------------ inference
@@ -378,68 +370,52 @@ class VisionController extends Notifier<VisionState> {
   EventSource get _eventSource =>
       state.source == VisionSource.phone ? EventSource.phoneCamera : EventSource.espCam;
 
-  Future<void> _process(InputImage input, double w, double h) async {
+  /// Runs one detection. Pose runs on every frame; hands every 2nd and face
+  /// every 3rd frame to save battery (the last result stays on screen).
+  Future<void> _process(
+      Future<MpResult> Function(bool runHands, bool runFace) detect) async {
     if (_busy) return;
     _busy = true;
     try {
       _frame++;
       final now = DateTime.now();
-      final poses = await _pose!.processImage(input);
-      Body? body;
-      if (poses.isNotEmpty) {
-        body = _toBody(poses.first, w, h, now);
-      }
-      final pts = (body == null || body.all.isEmpty) ? body?.points.values : body.all;
-      final sure = pts?.where((p) => p.conf >= Body.minConf).length ?? 0;
-      final all = pts?.length ?? 0;
-      final debugLine = '$_frameInfo · body $sure/$all · build $buildId';
-      // Face/mood every 3rd frame to save battery.
-      List<Face>? faces;
-      if (_frame % 3 == 0) {
-        faces = await _face!.processImage(input);
-      }
+      final r = await detect(_frame % 2 == 0, _frame % 3 == 0);
       if (!state.running) return;
+
+      final posePts = r.pose == null
+          ? null
+          : [for (final l in r.pose!) Pt(l.x, l.y, l.visibility)];
+      final body = posePts == null ? null : bodyFromPoseLandmarks(posePts, now);
       _handleBody(body);
-      if (faces != null && faces.isNotEmpty) _handleFace(faces.first, now);
-      final faceInfo = faces == null ? '' : ' · face ${faces.length}';
-      state = state.copyWith(debug: () => '$debugLine$faceInfo');
+
+      List<HandPts>? hands;
+      if (r.handsRan) {
+        hands = [
+          for (final h in r.hands)
+            HandPts(isLeft: h.isLeft, points: [for (final l in h.points) Pt(l.x, l.y)]),
+        ];
+      }
+      List<Pt>? Function()? facePts;
+      final face = r.face;
+      if (r.faceRan) {
+        facePts = () => face == null ? null : [for (final l in face.points) Pt(l.x, l.y)];
+        if (face != null) _handleFace(face, now);
+      }
+
+      final sure = posePts?.where((p) => p.conf >= Body.minConf).length ?? 0;
+      state = state.copyWith(
+        hands: hands,
+        facePoints: facePts,
+        debug: () => '$_frameInfo · body $sure/${posePts?.length ?? 0}'
+            ' · hands ${(hands ?? state.hands).length}'
+            ' · face ${(r.faceRan ? face != null : state.facePoints != null) ? 1 : 0}'
+            ' · build $buildId',
+      );
     } catch (e) {
       debugPrint('vision process: $e');
     } finally {
       _busy = false;
     }
-  }
-
-  static const _map = {
-    PoseLandmarkType.nose: Lm.nose,
-    PoseLandmarkType.leftShoulder: Lm.leftShoulder,
-    PoseLandmarkType.rightShoulder: Lm.rightShoulder,
-    PoseLandmarkType.leftElbow: Lm.leftElbow,
-    PoseLandmarkType.rightElbow: Lm.rightElbow,
-    PoseLandmarkType.leftWrist: Lm.leftWrist,
-    PoseLandmarkType.rightWrist: Lm.rightWrist,
-    PoseLandmarkType.leftHip: Lm.leftHip,
-    PoseLandmarkType.rightHip: Lm.rightHip,
-    PoseLandmarkType.leftKnee: Lm.leftKnee,
-    PoseLandmarkType.rightKnee: Lm.rightKnee,
-    PoseLandmarkType.leftAnkle: Lm.leftAnkle,
-    PoseLandmarkType.rightAnkle: Lm.rightAnkle,
-  };
-
-  Body _toBody(Pose pose, double w, double h, DateTime t) {
-    final pts = <Lm, Pt>{};
-    pose.landmarks.forEach((type, lm) {
-      final key = _map[type];
-      if (key != null) pts[key] = Pt(lm.x / w, lm.y / h, lm.likelihood);
-    });
-    // All 33 landmarks, in ML Kit's (= MediaPipe's) order, for the full skeleton.
-    final all = <Pt>[];
-    for (final type in PoseLandmarkType.values) {
-      final lm = pose.landmarks[type];
-      if (lm == null) break;
-      all.add(Pt(lm.x / w, lm.y / h, lm.likelihood));
-    }
-    return Body(pts, t, all.length == poseLandmarkCount ? all : const []);
   }
 
   void _handleBody(Body? body) {
@@ -526,13 +502,16 @@ class VisionController extends Notifier<VisionState> {
         );
   }
 
-  void _handleFace(Face f, DateTime now) {
-    final reading = _moodEstimator.update(FaceSample(
+  void _handleFace(MpFace f, DateTime now) {
+    final top = f.points.length > 152 ? f.points[10] : null;
+    final chin = f.points.length > 152 ? f.points[152] : null;
+    final reading = _moodEstimator.update(faceSampleFromMediaPipe(
       time: now,
-      smile: f.smilingProbability,
-      leftEyeOpen: f.leftEyeOpenProbability,
-      rightEyeOpen: f.rightEyeOpenProbability,
-      headPitch: f.headEulerAngleX,
+      blendshapes: f.blendshapes,
+      foreheadY: top?.y,
+      foreheadZ: top?.z,
+      chinY: chin?.y,
+      chinZ: chin?.z,
     ));
     if (reading == null) return;
     state = state.copyWith(mood: () => reading);

@@ -62,7 +62,7 @@ jobs:
           EOF
 
       - name: Build APKs
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release --split-per-abi --dart-define=GIT_SHA=${{ github.sha }}
 
       - name: Rename APKs
         run: |

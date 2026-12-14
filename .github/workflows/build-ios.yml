@@ -11,7 +11,8 @@ on:
       - 'lib/**'
       - 'ios/**'
       - 'pubspec.*'
-      - 'ios/scripts/**'
+      - 'packages/**'
+      - 'assets/**'
       - '.github/workflows/build-ios.yml'
   workflow_dispatch:
 
@@ -38,15 +39,10 @@ jobs:
       - name: Build iOS (no code signing)
         run: flutter build ios --release --no-codesign --dart-define=GIT_SHA=${{ github.sha }}
 
-      # ML Kit comes from Swift Package Manager, which can't ship the model
-      # bundles. Without them pose/face detection crashes the app on iPhone.
-      - name: Add ML Kit model bundles
-        run: ios/scripts/add_mlkit_bundles.sh build/ios/iphoneos/Runner.app
-
-      - name: Check ML Kit bundles are in the app
+      - name: Check MediaPipe models are in the app
         run: |
-          for b in GoogleMVFaceDetectorResources MLKitPoseDetectionFastResources MLKitPoseDetectionAccurateResources MLKitPoseDetectionCommonResources MLKitXenoResources; do
-            test -d "build/ios/iphoneos/Runner.app/$b.bundle" || { echo "missing $b.bundle"; exit 1; }
+          for m in pose_landmarker_full hand_landmarker face_landmarker; do
+            test -f "build/ios/iphoneos/Runner.app/Frameworks/App.framework/flutter_assets/assets/models/$m.task" || { echo "missing $m.task"; exit 1; }
           done
 
       - name: Package .ipa
