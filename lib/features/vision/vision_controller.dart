@@ -311,15 +311,14 @@ class VisionController extends Notifier<VisionState> {
   void _onCameraImage(
       CameraImage img, CameraDescription desc, CameraController ctrl) {
     if (_busy) return;
-    final dev = _orientationDeg[ctrl.value.deviceOrientation] ?? 0;
-    final int rotationDeg;
-    if (Platform.isIOS) {
-      rotationDeg = desc.sensorOrientation;
-    } else {
-      rotationDeg = desc.lensDirection == CameraLensDirection.front
-          ? (desc.sensorOrientation + dev) % 360
-          : (desc.sensorOrientation - dev + 360) % 360;
-    }
+    // The iOS camera plugin delivers frames already upright; see
+    // cameraFrameRotation.
+    final rotationDeg = cameraFrameRotation(
+      ios: Platform.isIOS,
+      sensorOrientation: desc.sensorOrientation,
+      deviceOrientationDeg: _orientationDeg[ctrl.value.deviceOrientation] ?? 0,
+      frontCamera: desc.lensDirection == CameraLensDirection.front,
+    );
     final rotation = InputImageRotationValue.fromRawValue(rotationDeg) ??
         InputImageRotation.rotation0deg;
     if (img.planes.isEmpty) return;

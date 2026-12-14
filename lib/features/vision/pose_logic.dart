@@ -480,6 +480,32 @@ class MoodEstimator {
   }
 }
 
+// ------------------------------------------------------- phone camera frames
+
+/// Rotation (degrees) of a phone-camera frame for ML Kit.
+///
+/// Android hands over raw sensor frames, so the sensor and device angles are
+/// combined. The iOS camera plugin already rotates every frame to the device
+/// orientation (and mirrors the front camera), so the frame is upright: 0.
+int cameraFrameRotation({
+  required bool ios,
+  required int sensorOrientation,
+  required int deviceOrientationDeg,
+  required bool frontCamera,
+}) {
+  if (ios) {
+    return 0;
+  }
+  return frontCamera
+      ? (sensorOrientation + deviceOrientationDeg) % 360
+      : (sensorOrientation - deviceOrientationDeg + 360) % 360;
+}
+
+/// Whether the skeleton must be flipped to line up with the camera preview.
+/// Only Android front-camera frames are unmirrored; iOS frames already are.
+bool mirrorPhoneSkeleton({required bool ios, required bool frontCamera}) =>
+    frontCamera && !ios;
+
 // ------------------------------------------------------------------ jpeg
 
 /// Reads (width, height) from a JPEG's SOF marker, or null.

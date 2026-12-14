@@ -157,4 +157,36 @@ void main() {
     ];
     expect(jpegSize(bytes), (640, 480));
   });
+
+  group('phone camera frames', () {
+    test('iOS frames are already upright, so no rotation and no extra mirror', () {
+      for (final front in [true, false]) {
+        for (final dev in [0, 90, 180, 270]) {
+          expect(
+            cameraFrameRotation(
+                ios: true, sensorOrientation: 90, deviceOrientationDeg: dev, frontCamera: front),
+            0,
+          );
+        }
+      }
+      expect(mirrorPhoneSkeleton(ios: true, frontCamera: true), isFalse);
+    });
+
+    test('Android combines sensor and device angles and mirrors the front camera', () {
+      expect(
+          cameraFrameRotation(
+              ios: false, sensorOrientation: 270, deviceOrientationDeg: 0, frontCamera: true),
+          270);
+      expect(
+          cameraFrameRotation(
+              ios: false, sensorOrientation: 90, deviceOrientationDeg: 0, frontCamera: false),
+          90);
+      expect(
+          cameraFrameRotation(
+              ios: false, sensorOrientation: 90, deviceOrientationDeg: 90, frontCamera: false),
+          0);
+      expect(mirrorPhoneSkeleton(ios: false, frontCamera: true), isTrue);
+      expect(mirrorPhoneSkeleton(ios: false, frontCamera: false), isFalse);
+    });
+  });
 }

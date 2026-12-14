@@ -247,7 +247,11 @@ class _Preview extends StatelessWidget {
     final overlay = CustomPaint(
       painter: SkeletonPainter(
         body: state.body,
-        mirror: state.source == VisionSource.phone && state.frontCamera,
+        mirror: state.source == VisionSource.phone &&
+            mirrorPhoneSkeleton(
+              ios: defaultTargetPlatform == TargetPlatform.iOS,
+              frontCamera: state.frontCamera,
+            ),
         good: state.lastRepGood,
       ),
     );
