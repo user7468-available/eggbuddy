@@ -342,13 +342,36 @@ class SkeletonPainter extends CustomPainter {
       ..color = color
       ..strokeWidth = 6
       ..strokeCap = StrokeCap.round;
+    final thin = Paint()
+      ..color = color
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
     final dot = Paint()..color = Colors.white;
+    // Unsure points are drawn small and grey, to show where ML Kit guessed.
+    final unsure = Paint()..color = Colors.white38;
+
+    if (b.all.length == poseLandmarkCount) {
+      // Full MediaPipe-style skeleton: face, hands, body and feet (33 points).
+      for (final c in poseConnections) {
+        final pa = b.all[c.$1], pc = b.all[c.$2];
+        if (pa.conf >= Body.minConf && pc.conf >= Body.minConf) {
+          canvas.drawLine(o(pa), o(pc), isFaceConnection(c) ? thin : line);
+        }
+      }
+      for (final p in b.all) {
+        if (p.conf >= Body.minConf) {
+          canvas.drawCircle(o(p), 5, dot);
+        } else {
+          canvas.drawCircle(o(p), 3, unsure);
+        }
+      }
+      return;
+    }
+
     for (final (a, c) in _bones) {
       final pa = b[a], pc = b[c];
       if (pa != null && pc != null) canvas.drawLine(o(pa), o(pc), line);
     }
-    // Unsure points are drawn small and grey, to show where ML Kit guessed.
-    final unsure = Paint()..color = Colors.white38;
     for (final p in b.points.values) {
       if (p.conf >= Body.minConf) {
         canvas.drawCircle(o(p), 6, dot);

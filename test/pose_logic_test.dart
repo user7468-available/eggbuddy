@@ -189,4 +189,26 @@ void main() {
       expect(mirrorPhoneSkeleton(ios: false, frontCamera: false), isFalse);
     });
   });
+
+  group('full-body skeleton', () {
+    test('connections match MediaPipe Pose and stay inside the 33 landmarks', () {
+      expect(poseConnections, hasLength(35));
+      for (final (a, b) in poseConnections) {
+        expect(a, inInclusiveRange(0, poseLandmarkCount - 1));
+        expect(b, inInclusiveRange(0, poseLandmarkCount - 1));
+      }
+      // every landmark is used by at least one line
+      final used = {for (final (a, b) in poseConnections) ...[a, b]};
+      expect(used, hasLength(poseLandmarkCount));
+      expect(isFaceConnection((0, 1)), isTrue);
+      expect(isFaceConnection((11, 12)), isFalse);
+    });
+
+    test('Body keeps all landmarks when given', () {
+      final all = List.generate(poseLandmarkCount, (i) => Pt(i / 33, 0.5));
+      final b = Body(const {}, DateTime(2026), all);
+      expect(b.all, hasLength(33));
+      expect(Body(const {}, DateTime(2026)).all, isEmpty);
+    });
+  });
 }

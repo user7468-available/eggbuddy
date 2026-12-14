@@ -28,9 +28,13 @@ class Pt {
 }
 
 class Body {
-  const Body(this.points, this.time);
+  const Body(this.points, this.time, [this.all = const []]);
   final Map<Lm, Pt> points;
   final DateTime time;
+
+  /// All 33 pose landmarks in MediaPipe/ML Kit order (see [poseConnections]),
+  /// for drawing the full skeleton. Empty when not available.
+  final List<Pt> all;
 
   static const minConf = 0.5;
 
@@ -479,6 +483,30 @@ class MoodEstimator {
     return MoodReading(MoodKind.neutral, smile.isNaN ? 0.5 : 1 - smile);
   }
 }
+
+// ------------------------------------------------------- full-body skeleton
+
+/// Number of pose landmarks ML Kit returns (same set and order as MediaPipe
+/// Pose: 0 nose … 32 right foot index).
+const poseLandmarkCount = 33;
+
+/// Lines between landmarks, as drawn by MediaPipe Pose (POSE_CONNECTIONS):
+/// face, arms and hands, torso, legs and feet.
+const poseConnections = <(int, int)>[
+  // face
+  (0, 1), (1, 2), (2, 3), (3, 7), (0, 4), (4, 5), (5, 6), (6, 8), (9, 10),
+  // shoulders, arms, hands
+  (11, 12), (11, 13), (13, 15), (15, 17), (15, 19), (15, 21), (17, 19),
+  (12, 14), (14, 16), (16, 18), (16, 20), (16, 22), (18, 20),
+  // torso
+  (11, 23), (12, 24), (23, 24),
+  // legs, feet
+  (23, 25), (24, 26), (25, 27), (26, 28), (27, 29), (28, 30), (29, 31),
+  (30, 32), (27, 31), (28, 32),
+];
+
+/// True for lines between face landmarks (drawn thinner).
+bool isFaceConnection((int, int) c) => c.$1 <= 10 && c.$2 <= 10;
 
 // ------------------------------------------------------- phone camera frames
 

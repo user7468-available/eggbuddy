@@ -389,8 +389,9 @@ class VisionController extends Notifier<VisionState> {
       if (poses.isNotEmpty) {
         body = _toBody(poses.first, w, h, now);
       }
-      final sure = body?.points.values.where((p) => p.conf >= Body.minConf).length ?? 0;
-      final all = body?.points.length ?? 0;
+      final pts = (body == null || body.all.isEmpty) ? body?.points.values : body.all;
+      final sure = pts?.where((p) => p.conf >= Body.minConf).length ?? 0;
+      final all = pts?.length ?? 0;
       final debugLine = '$_frameInfo · body $sure/$all · build $buildId';
       // Face/mood every 3rd frame to save battery.
       List<Face>? faces;
@@ -431,7 +432,14 @@ class VisionController extends Notifier<VisionState> {
       final key = _map[type];
       if (key != null) pts[key] = Pt(lm.x / w, lm.y / h, lm.likelihood);
     });
-    return Body(pts, t);
+    // All 33 landmarks, in ML Kit's (= MediaPipe's) order, for the full skeleton.
+    final all = <Pt>[];
+    for (final type in PoseLandmarkType.values) {
+      final lm = pose.landmarks[type];
+      if (lm == null) break;
+      all.add(Pt(lm.x / w, lm.y / h, lm.likelihood));
+    }
+    return Body(pts, t, all.length == poseLandmarkCount ? all : const []);
   }
 
   void _handleBody(Body? body) {
