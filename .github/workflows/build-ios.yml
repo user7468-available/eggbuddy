@@ -36,7 +36,7 @@ jobs:
       - run: flutter test
 
       - name: Build iOS (no code signing)
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign --dart-define=GIT_SHA=${{ github.sha }}
 
       # ML Kit comes from Swift Package Manager, which can't ship the model
       # bundles. Without them pose/face detection crashes the app on iPhone.

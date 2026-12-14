@@ -62,6 +62,16 @@ class _VisionPageState extends ConsumerState<VisionPage> {
           const SizedBox(height: 14),
         ],
         _Preview(state: v, camera: ctrl.camera),
+        if (v.running && v.debug != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              v.debug!,
+              key: const Key('vision-debug'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
+            ),
+          ),
         const SizedBox(height: 14),
         Row(
           children: [
@@ -337,8 +347,14 @@ class SkeletonPainter extends CustomPainter {
       final pa = b[a], pc = b[c];
       if (pa != null && pc != null) canvas.drawLine(o(pa), o(pc), line);
     }
+    // Unsure points are drawn small and grey, to show where ML Kit guessed.
+    final unsure = Paint()..color = Colors.white38;
     for (final p in b.points.values) {
-      if (p.conf >= Body.minConf) canvas.drawCircle(o(p), 6, dot);
+      if (p.conf >= Body.minConf) {
+        canvas.drawCircle(o(p), 6, dot);
+      } else {
+        canvas.drawCircle(o(p), 3, unsure);
+      }
     }
   }
 

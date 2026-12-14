@@ -22,6 +22,11 @@ import 'pose_logic.dart';
 
 enum VisionSource { phone, robot }
 
+/// Short git commit the app was built from (CI passes GIT_SHA), so a test
+/// video shows which build is installed.
+const _gitSha = String.fromEnvironment('GIT_SHA', defaultValue: 'local');
+final String buildId = _gitSha.length > 7 ? _gitSha.substring(0, 7) : _gitSha;
+
 class VisionState {
   const VisionState({
     this.source = VisionSource.phone,
@@ -42,6 +47,7 @@ class VisionState {
     this.body,
     this.error,
     this.permissionBlocked = false,
+    this.debug,
   });
 
   final VisionSource source;
@@ -64,6 +70,10 @@ class VisionState {
   final Body? body;
   final String? error;
   final bool permissionBlocked;
+
+  /// Diagnostic line shown under the preview while testing: frame size,
+  /// rotation sent to ML Kit and how many body points were found.
+  final String? debug;
 
   EggMood get eggMood => switch (mood?.mood) {
         MoodKind.happy => EggMood.happy,
@@ -92,6 +102,7 @@ class VisionState {
     Body? Function()? body,
     String? Function()? error,
     bool? permissionBlocked,
+    String? Function()? debug,
   }) =>
       VisionState(
         source: source ?? this.source,
@@ -113,6 +124,7 @@ class VisionState {
         body: body != null ? body() : this.body,
         error: error != null ? error() : this.error,
         permissionBlocked: permissionBlocked ?? this.permissionBlocked,
+        debug: debug != null ? debug() : this.debug,
       );
 }
 
@@ -127,6 +139,7 @@ class VisionController extends Notifier<VisionState> {
   int _frame = 0;
   int _tmpIndex = 0;
   String? _tmpDir;
+  String _frameInfo = '';
 
   RepCounter? _counter;
   final _fall = FallDetector();
@@ -332,6 +345,8 @@ class VisionController extends Notifier<VisionState> {
         bytesPerRow: plane.bytesPerRow,
       ),
     );
+    _frameInfo = '${Platform.isIOS ? 'iOS' : 'Android'} phone '
+        '${img.width}x${img.height} rot $rotationDeg';
     final upright = rotationDeg == 90 || rotationDeg == 270;
     final w = upright ? img.height : img.width;
     final h = upright ? img.width : img.height;
@@ -349,6 +364,7 @@ class VisionController extends Notifier<VisionState> {
       final file = File(p.join(_tmpDir!, 'espcam_$_tmpIndex.jpg'));
       await file.writeAsBytes(jpeg, flush: false);
       _busy = false;
+      _frameInfo = 'ESP32 ${size.$1}x${size.$2}';
       await _process(InputImage.fromFilePath(file.path),
           size.$1.toDouble(), size.$2.toDouble());
     } catch (e) {
@@ -373,6 +389,9 @@ class VisionController extends Notifier<VisionState> {
       if (poses.isNotEmpty) {
         body = _toBody(poses.first, w, h, now);
       }
+      final sure = body?.points.values.where((p) => p.conf >= Body.minConf).length ?? 0;
+      final all = body?.points.length ?? 0;
+      final debugLine = '$_frameInfo · body $sure/$all · build $buildId';
       // Face/mood every 3rd frame to save battery.
       List<Face>? faces;
       if (_frame % 3 == 0) {
@@ -381,6 +400,8 @@ class VisionController extends Notifier<VisionState> {
       if (!state.running) return;
       _handleBody(body);
       if (faces != null && faces.isNotEmpty) _handleFace(faces.first, now);
+      final faceInfo = faces == null ? '' : ' · face ${faces.length}';
+      state = state.copyWith(debug: () => '$debugLine$faceInfo');
     } catch (e) {
       debugPrint('vision process: $e');
     } finally {
