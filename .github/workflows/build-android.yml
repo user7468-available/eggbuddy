@@ -3,11 +3,21 @@ name: Build Android app (test APK)
 # Builds a test APK from any branch without publishing a release, so changes
 # to native code (e.g. packages/eggbuddy_vision) are compiled and can be tried
 # on a phone. Signed with the release key, so it installs over the app.
-# Run it from the Actions tab (Run workflow) or with:
-#   gh workflow run build-android.yml --ref <branch>
+# Runs on pushes to branches other than main, or from the Actions tab.
 
 on:
   workflow_dispatch:
+  # Also on pushes to work branches (manual runs only work once the workflow
+  # is on main).
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'packages/**'
+      - 'assets/**'
+      - 'pubspec.*'
+      - '.github/workflows/build-android.yml'
 
 permissions:
   contents: read
