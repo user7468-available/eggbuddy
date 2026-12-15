@@ -34,7 +34,9 @@ const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";  // <-- change me
 const char* AP_SSID = "EggBuddy-Cam";
 const char* AP_PASS = "eggbuddy123";           // min 8 chars
 
-#define FRAME_SIZE   FRAMESIZE_VGA   // 640x480. QVGA = faster, SVGA = sharper
+// 400x296 (CIF): smoother and steadier over Wi-Fi than 640x480 (about
+// half the data per frame). QVGA = fastest, VGA = sharpest but slower.
+#define FRAME_SIZE   FRAMESIZE_CIF
 #define JPEG_QUALITY 12              // 10 (best) .. 63 (worst)
 #define FLASH_LED_PIN 4              // bright white LED, keep off
 

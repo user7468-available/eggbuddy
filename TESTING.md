@@ -122,7 +122,7 @@ Install **nRF Connect** on the phone → scan → connect to *EggBuddy* → the 
 
 ### In the app
 
-- ✅ Robot tab → *Robot eyes* → ✎ → paste the stream URL → **Save** → **Show camera** → live picture with red "LIVE  n fps" badge (expect ~5–15 fps at VGA).
+- ✅ Robot tab → *Robot eyes* → ✎ → paste the stream URL → **Save** → **Show camera** → live picture with red "LIVE  n fps" badge (expect ~15–20 fps at the default 400×296; ~8–12 fps if set to VGA).
 - ✅ **Stop** stops it. Unplug the camera while live → friendly "Cannot reach the camera…" message.
 - ✅ Phone on the EggBuddy-Cam hotspot: Android may warn "no internet" — choose **Stay connected**.
 
