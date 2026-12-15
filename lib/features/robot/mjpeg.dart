@@ -187,6 +187,13 @@ class EspCamController extends Notifier<CamState> {
     );
   }
 
+  /// Turns the stream off and on again (fixes a frozen picture).
+  Future<void> restart() async {
+    stop();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await start();
+  }
+
   void stop() {
     _generation++;
     _stopInternal();

@@ -9,6 +9,7 @@ import '../../core/widgets/egg_mascot.dart';
 import '../../core/widgets/web_notice.dart';
 import '../home/home_shell.dart';
 import 'ble_protocol.dart';
+import 'fullscreen_kit.dart';
 import 'mjpeg.dart';
 import 'robot_controller.dart';
 
@@ -268,10 +269,16 @@ class _ConnectedCard extends ConsumerWidget {
 
 /// Live ESP32-CAM view with play/stop and address editing. Reused by Vision.
 class CamCard extends ConsumerWidget {
-  const CamCard({super.key, this.overlay});
+  const CamCard({super.key, this.overlay, this.onFullScreen, this.onReset});
 
   /// Optional painter layer drawn over the image (pose skeleton etc.).
   final Widget? overlay;
+
+  /// Opens full screen. Defaults to the robot camera with movement buttons.
+  final VoidCallback? onFullScreen;
+
+  /// Restarts the camera. Defaults to reconnecting the Wi-Fi stream.
+  final VoidCallback? onReset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -324,6 +331,19 @@ class CamCard extends ConsumerWidget {
                       ),
                     ),
                   if (overlay != null && cam.status == CamStatus.live) overlay!,
+                  if (!kIsWeb)
+                    Positioned(
+                      right: 10,
+                      bottom: 10,
+                      child: OverlayIconButton(
+                        key: const Key('cam-fullscreen'),
+                        icon: Icons.fullscreen_rounded,
+                        tooltip: 'Full screen',
+                        onPressed: onFullScreen ??
+                            () => openFullScreen(
+                                context, const RobotCamFullScreen()),
+                      ),
+                    ),
                   if (cam.status == CamStatus.live)
                     Positioned(
                       left: 12,
@@ -358,6 +378,15 @@ class CamCard extends ConsumerWidget {
                     icon: Icon(on ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 30),
                     label: Text(on ? 'Stop' : 'Show camera'),
                   ),
+                ),
+                const SizedBox(width: 10),
+                IconButton.filledTonal(
+                  key: const Key('cam-reset'),
+                  iconSize: 30,
+                  padding: const EdgeInsets.all(16),
+                  tooltip: 'Reset camera (turn off and on again)',
+                  onPressed: kIsWeb ? null : (onReset ?? ctrl.restart),
+                  icon: const Icon(Icons.refresh_rounded),
                 ),
                 const SizedBox(width: 10),
                 IconButton.filledTonal(
@@ -410,6 +439,54 @@ class CamCard extends ConsumerWidget {
     if (result != null && result.trim().isNotEmpty) {
       await ref.read(espCamProvider.notifier).setUrl(result);
     }
+  }
+}
+
+/// Robot camera in full screen, turned sideways, with movement buttons on
+/// top of the picture.
+class RobotCamFullScreen extends ConsumerWidget {
+  const RobotCamFullScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cam = ref.watch(espCamProvider);
+    final ctrl = ref.read(espCamProvider.notifier);
+    final on = cam.status == CamStatus.live || cam.status == CamStatus.connecting;
+    return CameraFullScreen(
+      forceLandscape: true,
+      picture: AspectRatio(
+        aspectRatio: 4 / 3,
+        child: cam.frame != null && cam.status == CamStatus.live
+            ? Image.memory(cam.frame!, gaplessPlayback: true, fit: BoxFit.contain)
+            : Center(
+                child: cam.status == CamStatus.connecting
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : Text(cam.error ?? 'Camera is off',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white, fontSize: 20)),
+              ),
+      ),
+      status: [
+        if (cam.status == CamStatus.live)
+          OverlayChip(
+            color: Colors.red,
+            child: Text('LIVE  ${cam.fps.toStringAsFixed(0)} fps'),
+          ),
+      ],
+      actions: [
+        OverlayButton(
+          icon: on ? Icons.stop_rounded : Icons.play_arrow_rounded,
+          label: on ? 'Stop' : 'Show camera',
+          onPressed: on ? ctrl.stop : ctrl.start,
+        ),
+        OverlayButton(
+          key: const Key('fs-reset'),
+          icon: Icons.refresh_rounded,
+          label: 'Reset',
+          onPressed: ctrl.restart,
+        ),
+      ],
+    );
   }
 }
 

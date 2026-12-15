@@ -102,7 +102,18 @@ class ActivitiesPage extends ConsumerWidget {
             const SizedBox(height: 14),
           ],
         const SizedBox(height: 10),
-        const SectionTitle('Brain games', color: EggColors.activities),
+        Row(
+          children: [
+            const Expanded(
+                child: SectionTitle('Brain games', color: EggColors.activities)),
+            TextButton.icon(
+              key: const Key('reset-games'),
+              onPressed: () => confirmResetGames(context, ref),
+              icon: const Icon(Icons.restart_alt_rounded),
+              label: const Text('Reset progress'),
+            ),
+          ],
+        ),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -132,6 +143,38 @@ class ActivitiesPage extends ConsumerWidget {
         ),
       ],
     );
+  }
+}
+
+/// Asks first, then clears all game stars and levels.
+Future<void> confirmResetGames(BuildContext context, WidgetRef ref) async {
+  final scheme = Theme.of(context).colorScheme;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Start the games again?'),
+      content: const Text(
+          'All stars and levels go back to the start. This can\'t be undone.',
+          style: TextStyle(fontSize: 18)),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel')),
+        FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: scheme.error, foregroundColor: scheme.onError),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Reset'),
+        ),
+      ],
+    ),
+  );
+  if (ok == true) {
+    await ref.read(gameProgressProvider.notifier).resetAll();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Games reset. Have fun!')));
+    }
   }
 }
 

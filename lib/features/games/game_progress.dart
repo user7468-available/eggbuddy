@@ -185,6 +185,16 @@ class GameProgressController extends Notifier<GameProgress> {
     await _save();
   }
 
+  /// Clears every game's stars, levels and difficulty for this user.
+  Future<void> resetAll() async {
+    state = const GameProgress();
+    try {
+      await ref.read(sharedPreferencesProvider).remove(_key());
+    } catch (e) {
+      debugPrint('Resetting game progress failed: $e');
+    }
+  }
+
   Future<void> _save() async {
     try {
       await ref.read(sharedPreferencesProvider).setString(_key(), jsonEncode(state.toJson()));

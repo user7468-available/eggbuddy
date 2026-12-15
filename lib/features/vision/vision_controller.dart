@@ -245,6 +245,16 @@ class VisionController extends Notifier<VisionState> {
     }
   }
 
+  /// Stops the camera and starts it again (fixes a frozen picture). For the
+  /// robot camera the Wi-Fi stream itself is reconnected too.
+  Future<void> restart() async {
+    final robot = state.source == VisionSource.robot;
+    stop();
+    if (robot) ref.read(espCamProvider.notifier).stop();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await start();
+  }
+
   void stop() {
     _stopSources();
     state = state.copyWith(

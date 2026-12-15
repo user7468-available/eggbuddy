@@ -11,6 +11,8 @@ import '../../core/widgets/egg_mascot.dart';
 import '../../core/widgets/web_notice.dart';
 import '../home/home_shell.dart';
 import '../home/tabs.dart';
+import '../robot/fullscreen_kit.dart';
+import '../robot/mjpeg.dart';
 import '../robot/robot_controller.dart';
 import '../robot/robot_page.dart';
 import 'pose_logic.dart';
@@ -89,6 +91,15 @@ class _VisionPageState extends ConsumerState<VisionPage> {
                     : Icon(v.running ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 30),
                 label: Text(v.running ? 'Stop' : 'Start'),
               ),
+            ),
+            const SizedBox(width: 10),
+            IconButton.filledTonal(
+              key: const Key('vision-reset'),
+              iconSize: 30,
+              padding: const EdgeInsets.all(16),
+              tooltip: 'Reset camera (turn off and on again)',
+              onPressed: v.starting || !v.running ? null : ctrl.restart,
+              icon: const Icon(Icons.refresh_rounded),
             ),
             if (v.source == VisionSource.phone) ...[
               const SizedBox(width: 10),
@@ -254,22 +265,17 @@ class _Preview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final overlay = CustomPaint(
-      painter: SkeletonPainter(
-        body: state.body,
-        hands: state.hands,
-        face: state.facePoints,
-        mirror: state.source == VisionSource.phone &&
-            mirrorPhoneSkeleton(
-              ios: defaultTargetPlatform == TargetPlatform.iOS,
-              frontCamera: state.frontCamera,
-            ),
-        good: state.lastRepGood,
-      ),
-    );
+    final overlay = skeletonOverlay(state);
+    void full() => openFullScreen(context, const VisionFullScreen());
 
     if (state.source == VisionSource.robot) {
-      return CamCard(overlay: overlay);
+      return Consumer(
+        builder: (context, ref, _) => CamCard(
+          overlay: overlay,
+          onFullScreen: full,
+          onReset: ref.read(visionControllerProvider.notifier).restart,
+        ),
+      );
     }
 
     final cam = camera;
@@ -279,7 +285,20 @@ class _Preview extends StatelessWidget {
         aspectRatio: 1 / cam.value.aspectRatio,
         child: Stack(
           fit: StackFit.expand,
-          children: [CameraPreview(cam), overlay],
+          children: [
+            CameraPreview(cam),
+            overlay,
+            Positioned(
+              right: 10,
+              bottom: 10,
+              child: OverlayIconButton(
+                key: const Key('vision-fullscreen'),
+                icon: Icons.fullscreen_rounded,
+                tooltip: 'Full screen',
+                onPressed: full,
+              ),
+            ),
+          ],
         ),
       );
     } else {
@@ -307,6 +326,116 @@ class _Preview extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 520),
         child: Center(child: content),
+      ),
+    );
+  }
+}
+
+/// Skeleton, hands and face drawn over the camera picture.
+Widget skeletonOverlay(VisionState state) => CustomPaint(
+      painter: SkeletonPainter(
+        body: state.body,
+        hands: state.hands,
+        face: state.facePoints,
+        mirror: state.source == VisionSource.phone &&
+            mirrorPhoneSkeleton(
+              ios: defaultTargetPlatform == TargetPlatform.iOS,
+              frontCamera: state.frontCamera,
+            ),
+        good: state.lastRepGood,
+      ),
+    );
+
+/// Vision in full screen: the camera with skeleton, rep count and the
+/// robot's movement buttons on top. The robot camera turns the screen
+/// sideways; the phone camera follows however the phone is held.
+class VisionFullScreen extends ConsumerWidget {
+  const VisionFullScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(visionControllerProvider);
+    final ctrl = ref.read(visionControllerProvider.notifier);
+    final robotCam = v.source == VisionSource.robot;
+    final overlay = skeletonOverlay(v);
+
+    Widget picture;
+    if (robotCam) {
+      final cam = ref.watch(espCamProvider);
+      picture = AspectRatio(
+        aspectRatio: 4 / 3,
+        child: cam.frame != null && cam.status == CamStatus.live
+            ? Stack(fit: StackFit.expand, children: [
+                Image.memory(cam.frame!,
+                    gaplessPlayback: true, fit: BoxFit.contain),
+                if (v.running) overlay,
+              ])
+            : const _FullScreenHint(),
+      );
+    } else {
+      final cam = ctrl.camera;
+      picture = v.cameraReady && cam != null && cam.value.isInitialized
+          ? AspectRatio(
+              aspectRatio: MediaQuery.orientationOf(context) ==
+                      Orientation.landscape
+                  ? cam.value.aspectRatio
+                  : 1 / cam.value.aspectRatio,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [CameraPreview(cam), overlay],
+              ),
+            )
+          : const _FullScreenHint();
+    }
+
+    return CameraFullScreen(
+      forceLandscape: robotCam,
+      picture: picture,
+      status: [
+        if (v.exercise != ExerciseType.none)
+          OverlayChip(
+            key: const Key('fs-reps'),
+            child: Text('${v.exercise.label}: ${v.reps}'
+                '${v.feedback != null ? '  ·  ${v.feedback}' : ''}'),
+          ),
+        if (v.mood != null)
+          OverlayChip(child: Text(v.mood!.mood.label)),
+      ],
+      actions: [
+        OverlayButton(
+          icon: v.running ? Icons.stop_rounded : Icons.play_arrow_rounded,
+          label: v.running ? 'Stop' : 'Start',
+          color: v.running ? const Color(0xFFE53935) : null,
+          onPressed: v.starting ? null : (v.running ? ctrl.stop : ctrl.start),
+        ),
+        OverlayButton(
+          key: const Key('fs-reset'),
+          icon: Icons.refresh_rounded,
+          label: 'Reset',
+          onPressed: v.starting || !v.running ? null : ctrl.restart,
+        ),
+        if (!robotCam)
+          OverlayButton(
+            icon: Icons.cameraswitch_rounded,
+            label: 'Flip camera',
+            onPressed: v.running ? ctrl.flipCamera : null,
+          ),
+      ],
+    );
+  }
+}
+
+class _FullScreenHint extends StatelessWidget {
+  const _FullScreenHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.all(24),
+        child: Text('Tap Start to turn the camera on',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: 20)),
       ),
     );
   }
