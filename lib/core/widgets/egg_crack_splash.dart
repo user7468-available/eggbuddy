@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'egg_mascot.dart';
 
 /// Loading screen: an egg wobbles, a crack runs across its shell, the top
-/// pops off with a few shell chips, and the EggBuddy mascot's face pops up
-/// out of the shell and then smiles. "EggBuddy is hatching…" shows the
+/// shell breaks away in pieces, and the egg turns out to be EggBuddy itself:
+/// its face pops up and then smiles. "EggBuddy is hatching…" shows the
 /// whole time. Calls [onDone] once the animation has finished.
 class EggCrackSplash extends StatefulWidget {
   const EggCrackSplash({super.key, this.onDone});
@@ -114,8 +114,8 @@ double _seg(double t, double a, double b) =>
     ((t - a) / (b - a)).clamp(0.0, 1.0);
 
 /// Draws one frame of the egg-cracking animation. [progress] runs 0..1:
-/// 0.00–0.30 wobble, 0.25–0.48 crack grows, 0.48–0.72 top flies off,
-/// 0.52–0.80 the mascot's face pops up, and from 0.84 it smiles.
+/// 0.00–0.30 wobble, 0.25–0.48 crack grows, 0.48–0.72 the shell breaks
+/// away to show EggBuddy (same egg, same place), and from 0.84 it smiles.
 class EggCrackPainter extends CustomPainter {
   EggCrackPainter({required this.progress, required this.dark});
 
@@ -135,7 +135,7 @@ class EggCrackPainter extends CustomPainter {
 
     final crack = _seg(t, 0.25, 0.48);
     final split = Curves.easeOutCubic.transform(_seg(t, 0.48, 0.72));
-    final pop = Curves.easeOutBack.transform(_seg(t, 0.52, 0.80));
+    final pop = Curves.easeOutBack.transform(_seg(t, 0.48, 0.74));
     final smiling = t >= 0.84;
 
     // Ground shadow.
@@ -145,7 +145,9 @@ class EggCrackPainter extends CustomPainter {
         width: w * (0.9 - 0.1 * split),
         height: 14,
       ),
-      Paint()..color = Colors.black.withValues(alpha: dark ? 0.5 : 0.08),
+      Paint()
+        ..color = Colors.black
+            .withValues(alpha: (dark ? 0.5 : 0.08) * (1 - split)),
     );
 
     // Wobble: quick side-to-side rocking that fades out as the crack starts.
@@ -161,16 +163,17 @@ class EggCrackPainter extends CustomPainter {
     final egg = _eggPath(eggRect);
     final crackPts = _crackPoints(eggRect);
 
-    // The mascot (behind the shell) rises out once the top is off: a
-    // calm face first, then a smile.
-    if (pop > 0) {
-      final mw = w * 0.78;
-      final mh = mw * 1.2;
-      final hiddenTop = eggRect.top + h * 0.34;
-      final shownTop = eggRect.top - h * 0.18;
-      final top = hiddenTop + (shownTop - hiddenTop) * pop;
+    // Under the shell is EggBuddy itself, exactly where the egg was: a
+    // calm face first, then a smile. It gives a little bounce as it appears.
+    if (split > 0) {
+      // The mascot's body fills 90% x 92% of its paint box.
+      final mw = w / 0.90;
+      final mh = h / 0.92;
+      final scale = 0.9 + 0.1 * pop;
       canvas.save();
-      canvas.translate(center.dx - mw / 2, top);
+      canvas.translate(center.dx, eggRect.bottom);
+      canvas.scale(scale);
+      canvas.translate(-mw / 2, -mh * 0.94);
       EggMascotPainter(
         mood: smiling ? EggMood.happy : EggMood.neutral,
         blink: 0,
@@ -196,10 +199,20 @@ class EggCrackPainter extends CustomPainter {
     if (split == 0) {
       _drawShell(canvas, egg, eggRect);
     } else {
+      // Bottom half drops away and tips over, fading out.
       canvas.save();
-      canvas.translate(0, h * 0.04 * split);
+      final hingeB = crackPts.last;
+      canvas.translate(w * 0.25 * split, h * 0.45 * split);
+      canvas.translate(hingeB.dx, hingeB.dy);
+      canvas.rotate(0.6 * split);
+      canvas.translate(-hingeB.dx, -hingeB.dy);
       canvas.clipPath(bottomClip);
+      canvas.saveLayer(
+        eggRect.inflate(40),
+        Paint()..color = Colors.white.withValues(alpha: 1 - split),
+      );
       _drawShell(canvas, egg, eggRect);
+      canvas.restore();
       canvas.restore();
 
       // Top half flies up and tips over, fading out.
@@ -212,7 +225,7 @@ class EggCrackPainter extends CustomPainter {
       canvas.clipPath(topClip);
       canvas.saveLayer(
         eggRect.inflate(40),
-        Paint()..color = Colors.white.withValues(alpha: 1 - split * 0.9),
+        Paint()..color = Colors.white.withValues(alpha: 1 - split),
       );
       _drawShell(canvas, egg, eggRect);
       canvas.restore();
@@ -295,19 +308,23 @@ class EggCrackPainter extends CustomPainter {
     );
   }
 
-  /// Egg outline: an ellipse that narrows towards the top.
-  static Path _eggPath(Rect r) {
-    final pts = <Offset>[];
-    for (var i = 0; i < 96; i++) {
-      final a = i / 96 * 2 * math.pi;
-      final up = -math.sin(a); // 1 at the top, -1 at the bottom
-      final x = math.cos(a) * (1 - 0.14 * up);
-      pts.add(Offset(
-        r.center.dx + x * r.width / 2,
-        r.center.dy - up * r.height / 2,
-      ));
-    }
-    return Path()..addPolygon(pts, true);
+  /// Egg outline: the same shape as the mascot's body (a touch bigger so
+  /// the shell fully covers it).
+  static Path _eggPath(Rect r0) {
+    final r = r0.inflate(3);
+    final w = r.width / 0.90, h = r.height / 0.92;
+    final x = r.left - w * 0.05, y = r.top - h * 0.02;
+    return Path()
+      ..moveTo(x + w * 0.5, y + h * 0.02)
+      ..cubicTo(x + w * 0.82, y + h * 0.02, x + w * 0.98, y + h * 0.5,
+          x + w * 0.95, y + h * 0.66)
+      ..cubicTo(x + w * 0.92, y + h * 0.86, x + w * 0.74, y + h * 0.94,
+          x + w * 0.5, y + h * 0.94)
+      ..cubicTo(x + w * 0.26, y + h * 0.94, x + w * 0.08, y + h * 0.86,
+          x + w * 0.05, y + h * 0.66)
+      ..cubicTo(x + w * 0.02, y + h * 0.5, x + w * 0.18, y + h * 0.02,
+          x + w * 0.5, y + h * 0.02)
+      ..close();
   }
 
   /// Zig-zag crack across the egg, a little above its middle.
