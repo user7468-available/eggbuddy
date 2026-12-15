@@ -2,11 +2,11 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'egg_mascot.dart';
+import '../theme.dart';
 
 /// Loading screen: an egg wobbles, a crack runs across its shell, the top
-/// shell breaks away in pieces, and the egg turns out to be EggBuddy itself:
-/// its face pops up and then smiles. "EggBuddy is hatching…" shows the
+/// top of the shell lifts like a hat with an antenna on it, and EggBuddy's
+/// face screen peeks out of the gap and then smiles: the egg is EggBuddy. "EggBuddy is hatching…" shows the
 /// whole time. Calls [onDone] once the animation has finished.
 class EggCrackSplash extends StatefulWidget {
   const EggCrackSplash({super.key, this.onDone});
@@ -114,8 +114,8 @@ double _seg(double t, double a, double b) =>
     ((t - a) / (b - a)).clamp(0.0, 1.0);
 
 /// Draws one frame of the egg-cracking animation. [progress] runs 0..1:
-/// 0.00–0.30 wobble, 0.25–0.48 crack grows, 0.48–0.72 the shell breaks
-/// away to show EggBuddy (same egg, same place), and from 0.84 it smiles.
+/// 0.00–0.30 wobble, 0.25–0.48 crack grows, 0.48–0.74 the top shell lifts
+/// and the face screen appears in the gap, and from 0.84 the eyes smile.
 class EggCrackPainter extends CustomPainter {
   EggCrackPainter({required this.progress, required this.dark});
 
@@ -130,7 +130,7 @@ class EggCrackPainter extends CustomPainter {
     final t = progress;
     final w = size.width * 0.62;
     final h = size.height * 0.62;
-    final center = Offset(size.width / 2, size.height * 0.56);
+    final center = Offset(size.width / 2, size.height * 0.63);
     final eggRect = Rect.fromCenter(center: center, width: w, height: h);
 
     final crack = _seg(t, 0.25, 0.48);
@@ -142,12 +142,12 @@ class EggCrackPainter extends CustomPainter {
     canvas.drawOval(
       Rect.fromCenter(
         center: Offset(center.dx, eggRect.bottom + 10),
-        width: w * (0.9 - 0.1 * split),
+        width: w * 0.9,
         height: 14,
       ),
       Paint()
         ..color = Colors.black
-            .withValues(alpha: (dark ? 0.5 : 0.08) * (1 - split)),
+            .withValues(alpha: dark ? 0.5 : 0.08),
     );
 
     // Wobble: quick side-to-side rocking that fades out as the crack starts.
@@ -163,26 +163,10 @@ class EggCrackPainter extends CustomPainter {
     final egg = _eggPath(eggRect);
     final crackPts = _crackPoints(eggRect);
 
-    // Under the shell is EggBuddy itself, exactly where the egg was: a
-    // calm face first, then a smile. It gives a little bounce as it appears.
-    if (split > 0) {
-      // The mascot's body fills 90% x 92% of its paint box.
-      final mw = w / 0.90;
-      final mh = h / 0.92;
-      final scale = 0.9 + 0.1 * pop;
-      canvas.save();
-      canvas.translate(center.dx, eggRect.bottom);
-      canvas.scale(scale);
-      canvas.translate(-mw / 2, -mh * 0.94);
-      EggMascotPainter(
-        mood: smiling ? EggMood.happy : EggMood.neutral,
-        blink: 0,
-        dark: dark,
-      ).paint(canvas, Size(mw, mh));
-      canvas.restore();
-    }
+    final crackY = eggRect.top + h * 0.45;
+    // How far the top shell is lifted; it keeps bobbing a little afterwards.
+    final lift = h * 0.24 * pop + math.sin(t * math.pi * 10) * 2.0 * split;
 
-    // Bottom half of the shell.
     final bottomClip = Path()
       ..addPolygon([
         ...crackPts,
@@ -199,56 +183,96 @@ class EggCrackPainter extends CustomPainter {
     if (split == 0) {
       _drawShell(canvas, egg, eggRect);
     } else {
-      // Bottom half drops away and tips over, fading out.
+      // EggBuddy's face screen, behind both shell pieces, seen in the gap.
+      final screen = RRect.fromRectAndRadius(
+        Rect.fromLTRB(
+          center.dx - w * 0.33,
+          crackY - lift - h * 0.04,
+          center.dx + w * 0.33,
+          crackY + h * 0.12,
+        ),
+        Radius.circular(w * 0.08),
+      );
+      canvas.drawRRect(
+        screen,
+        // A little lighter on the black theme so it stands out.
+        Paint()..color = Color(dark ? 0xFF3A3946 : 0xFF2B2A33),
+      );
+
+      // Eyes in the middle of the gap: dots first, then happy arcs.
+      const eyeColor = Color(0xFF7CF5E4);
+      final eyeY = crackY - lift * 0.5 + h * 0.01;
+      final eyeR = w * 0.05;
+      final eyeAlpha = _seg(pop, 0.5, 0.9);
+      final eyeFill = Paint()..color = eyeColor.withValues(alpha: eyeAlpha);
+      final eyeStroke = Paint()
+        ..color = eyeColor.withValues(alpha: eyeAlpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.04
+        ..strokeCap = StrokeCap.round;
+      for (final x in [center.dx - w * 0.16, center.dx + w * 0.16]) {
+        if (smiling) {
+          canvas.drawArc(
+            Rect.fromCenter(
+                center: Offset(x, eyeY + eyeR * 0.6),
+                width: eyeR * 2.6,
+                height: eyeR * 2.4),
+            math.pi,
+            math.pi,
+            false,
+            eyeStroke,
+          );
+        } else {
+          canvas.drawCircle(Offset(x, eyeY), eyeR, eyeFill);
+        }
+      }
+
+      // Bottom shell stays put.
       canvas.save();
-      final hingeB = crackPts.last;
-      canvas.translate(w * 0.25 * split, h * 0.45 * split);
-      canvas.translate(hingeB.dx, hingeB.dy);
-      canvas.rotate(0.6 * split);
-      canvas.translate(-hingeB.dx, -hingeB.dy);
       canvas.clipPath(bottomClip);
-      canvas.saveLayer(
-        eggRect.inflate(40),
-        Paint()..color = Colors.white.withValues(alpha: 1 - split),
-      );
       _drawShell(canvas, egg, eggRect);
       canvas.restore();
-      canvas.restore();
 
-      // Top half flies up and tips over, fading out.
+      // Top shell lifts like a hat, with the antenna growing on top.
       canvas.save();
-      final hinge = crackPts.first;
-      canvas.translate(-w * 0.25 * split, -h * 0.55 * split);
-      canvas.translate(hinge.dx, hinge.dy);
-      canvas.rotate(-0.9 * split);
-      canvas.translate(-hinge.dx, -hinge.dy);
+      canvas.translate(0, -lift);
+      final grow = _seg(pop, 0.3, 1.0);
+      if (grow > 0) {
+        final base = Offset(center.dx, eggRect.top);
+        final tip = Offset(center.dx, eggRect.top - h * 0.13 * grow);
+        canvas.drawLine(
+          base,
+          tip,
+          Paint()
+            ..color = EggColors.yolkDeep
+            ..strokeWidth = w * 0.025
+            ..strokeCap = StrokeCap.round,
+        );
+        canvas.drawCircle(
+            tip, w * 0.045 * grow, Paint()..color = EggColors.coral);
+      }
       canvas.clipPath(topClip);
-      canvas.saveLayer(
-        eggRect.inflate(40),
-        Paint()..color = Colors.white.withValues(alpha: 1 - split),
-      );
       _drawShell(canvas, egg, eggRect);
       canvas.restore();
-      canvas.restore();
 
-      // Shell chips flying out.
+      // A few shell chips pop off as it opens.
       final chip = Paint()..color = _shellShade.withValues(alpha: 1 - split);
       for (var i = 0; i < 6; i++) {
         final a = -math.pi / 2 + (i - 2.5) * 0.45;
-        final d = w * (0.35 + 0.5 * split);
+        final d = w * (0.45 + 0.4 * split);
         final p = Offset(
           center.dx + math.cos(a) * d,
-          eggRect.top + h * 0.45 + math.sin(a) * d + h * 0.6 * split * split,
+          crackY + math.sin(a) * d * 0.4 + h * 0.5 * split * split,
         );
-        final s = 5.0 + (i % 3) * 2;
+        final sz = 4.0 + (i % 3) * 2;
         canvas.save();
         canvas.translate(p.dx, p.dy);
         canvas.rotate(split * 4 + i);
         canvas.drawPath(
           Path()
-            ..moveTo(0, -s)
-            ..lineTo(s, s)
-            ..lineTo(-s, s * 0.6)
+            ..moveTo(0, -sz)
+            ..lineTo(sz, sz)
+            ..lineTo(-sz, sz * 0.6)
             ..close(),
           chip,
         );
