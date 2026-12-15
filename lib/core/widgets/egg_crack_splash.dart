@@ -165,7 +165,7 @@ class EggCrackPainter extends CustomPainter {
 
     final crackY = eggRect.top + h * 0.45;
     // How far the top shell is lifted; it keeps bobbing a little afterwards.
-    final lift = h * 0.24 * pop + math.sin(t * math.pi * 10) * 2.0 * split;
+    final lift = h * 0.17 * pop + math.sin(t * math.pi * 10) * 2.0 * split;
 
     final bottomClip = Path()
       ..addPolygon([
@@ -186,9 +186,9 @@ class EggCrackPainter extends CustomPainter {
       // EggBuddy's face screen, behind both shell pieces, seen in the gap.
       final screen = RRect.fromRectAndRadius(
         Rect.fromLTRB(
-          center.dx - w * 0.33,
+          center.dx - w * 0.29,
           crackY - lift - h * 0.04,
-          center.dx + w * 0.33,
+          center.dx + w * 0.29,
           crackY + h * 0.12,
         ),
         Radius.circular(w * 0.08),
@@ -202,15 +202,15 @@ class EggCrackPainter extends CustomPainter {
       // Eyes in the middle of the gap: dots first, then happy arcs.
       const eyeColor = Color(0xFF7CF5E4);
       final eyeY = crackY - lift * 0.5 + h * 0.01;
-      final eyeR = w * 0.05;
+      final eyeR = w * 0.04;
       final eyeAlpha = _seg(pop, 0.5, 0.9);
       final eyeFill = Paint()..color = eyeColor.withValues(alpha: eyeAlpha);
       final eyeStroke = Paint()
         ..color = eyeColor.withValues(alpha: eyeAlpha)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = w * 0.04
+        ..strokeWidth = w * 0.034
         ..strokeCap = StrokeCap.round;
-      for (final x in [center.dx - w * 0.16, center.dx + w * 0.16]) {
+      for (final x in [center.dx - w * 0.14, center.dx + w * 0.14]) {
         if (smiling) {
           canvas.drawArc(
             Rect.fromCenter(
@@ -239,7 +239,7 @@ class EggCrackPainter extends CustomPainter {
       final grow = _seg(pop, 0.3, 1.0);
       if (grow > 0) {
         final base = Offset(center.dx, eggRect.top);
-        final tip = Offset(center.dx, eggRect.top - h * 0.13 * grow);
+        final tip = Offset(center.dx, eggRect.top - h * 0.11 * grow);
         canvas.drawLine(
           base,
           tip,
@@ -359,7 +359,7 @@ class EggCrackPainter extends CustomPainter {
       for (var i = 0; i <= n; i++)
         Offset(
           r.left - 6 + (r.width + 12) * i / n,
-          y + (i.isEven ? -1 : 1) * r.height * 0.05,
+          y + (i.isEven ? -1 : 1) * r.height * 0.04,
         ),
     ];
   }
