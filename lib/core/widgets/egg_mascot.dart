@@ -71,7 +71,7 @@ class _EggMascotState extends State<EggMascot>
                 width: widget.size,
                 height: widget.size * 1.2,
                 child: CustomPaint(
-                  painter: _EggPainter(
+                  painter: EggMascotPainter(
                     mood: widget.mood,
                     blink: _blinkAmount(_c.value),
                     dark: Theme.of(context).brightness == Brightness.dark,
@@ -93,8 +93,10 @@ class _EggMascotState extends State<EggMascot>
   }
 }
 
-class _EggPainter extends CustomPainter {
-  _EggPainter({required this.mood, required this.blink, required this.dark});
+/// Paints the EggBuddy mascot. Public so the start-up animation can draw
+/// the same character hatching out of its shell.
+class EggMascotPainter extends CustomPainter {
+  EggMascotPainter({required this.mood, required this.blink, required this.dark});
 
   final EggMood mood;
   final double blink;
@@ -274,6 +276,6 @@ class _EggPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _EggPainter old) =>
+  bool shouldRepaint(covariant EggMascotPainter old) =>
       old.mood != mood || old.blink != blink || old.dark != dark;
 }

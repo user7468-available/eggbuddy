@@ -18,12 +18,12 @@ void main() {
       home: EggCrackSplash(onDone: () => done = true),
     ));
     // Every stage of the animation paints without errors.
-    for (var i = 0; i < 13; i++) {
+    for (var i = 0; i < 16; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await tester.pumpAndSettle();
     expect(done, isTrue);
-    expect(find.text('EggBuddy'), findsOneWidget);
+    expect(find.text('EggBuddy is hatching'), findsOneWidget);
   });
 
   testWidgets('theme button switches light <-> black and saves it',

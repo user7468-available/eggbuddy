@@ -2,18 +2,19 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme.dart';
+import 'egg_mascot.dart';
 
 /// Loading screen: an egg wobbles, a crack runs across its shell, the top
-/// pops off with a few shell chips, and a sunny yolk with the app name
-/// appears. Calls [onDone] once the animation has finished.
+/// pops off with a few shell chips, and the EggBuddy mascot's face pops up
+/// out of the shell and then smiles. "EggBuddy is hatching…" shows the
+/// whole time. Calls [onDone] once the animation has finished.
 class EggCrackSplash extends StatefulWidget {
   const EggCrackSplash({super.key, this.onDone});
 
   final VoidCallback? onDone;
 
   /// Full animation length (shortened when the phone asks for less motion).
-  static const duration = Duration(milliseconds: 2600);
+  static const duration = Duration(milliseconds: 3200);
 
   @override
   State<EggCrackSplash> createState() => _EggCrackSplashState();
@@ -60,7 +61,8 @@ class _EggCrackSplashState extends State<EggCrackSplash>
           animation: _c,
           builder: (context, _) {
             final t = _c.value;
-            final title = Curves.easeOut.transform(_seg(t, 0.72, 1.0));
+            // Dots count up 1-2-3 while the egg is hatching.
+            final dots = '.' * (1 + (t * 9).floor() % 3);
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -72,16 +74,29 @@ class _EggCrackSplashState extends State<EggCrackSplash>
                   ),
                 ),
                 const SizedBox(height: 18),
-                Opacity(
-                  opacity: title,
-                  child: Transform.translate(
-                    offset: Offset(0, 16 * (1 - title)),
-                    child: Text(
-                      'EggBuddy',
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        color: theme.colorScheme.onSurface,
-                        letterSpacing: -0.5,
-                      ),
+                Semantics(
+                  label: 'EggBuddy is hatching',
+                  child: ExcludeSemantics(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'EggBuddy is hatching',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        // Fixed width so the text doesn't jump as dots change.
+                        SizedBox(
+                          width: 34,
+                          child: Text(
+                            dots,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -99,8 +114,8 @@ double _seg(double t, double a, double b) =>
     ((t - a) / (b - a)).clamp(0.0, 1.0);
 
 /// Draws one frame of the egg-cracking animation. [progress] runs 0..1:
-/// 0.00–0.35 wobble, 0.30–0.58 crack grows, 0.58–0.90 top flies off and the
-/// yolk pops out.
+/// 0.00–0.30 wobble, 0.25–0.48 crack grows, 0.48–0.72 top flies off,
+/// 0.52–0.80 the mascot's face pops up, and from 0.84 it smiles.
 class EggCrackPainter extends CustomPainter {
   EggCrackPainter({required this.progress, required this.dark});
 
@@ -118,9 +133,10 @@ class EggCrackPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height * 0.56);
     final eggRect = Rect.fromCenter(center: center, width: w, height: h);
 
-    final crack = _seg(t, 0.30, 0.58);
-    final split = Curves.easeOutCubic.transform(_seg(t, 0.58, 0.90));
-    final yolk = Curves.elasticOut.transform(_seg(t, 0.62, 1.0));
+    final crack = _seg(t, 0.25, 0.48);
+    final split = Curves.easeOutCubic.transform(_seg(t, 0.48, 0.72));
+    final pop = Curves.easeOutBack.transform(_seg(t, 0.52, 0.80));
+    final smiling = t >= 0.84;
 
     // Ground shadow.
     canvas.drawOval(
@@ -133,7 +149,7 @@ class EggCrackPainter extends CustomPainter {
     );
 
     // Wobble: quick side-to-side rocking that fades out as the crack starts.
-    final wobbleEnv = 1 - _seg(t, 0.25, 0.40);
+    final wobbleEnv = 1 - _seg(t, 0.20, 0.32);
     final wobble =
         math.sin(t * math.pi * 14) * 0.10 * wobbleEnv * _seg(t, 0, 0.06);
     canvas.save();
@@ -145,44 +161,22 @@ class EggCrackPainter extends CustomPainter {
     final egg = _eggPath(eggRect);
     final crackPts = _crackPoints(eggRect);
 
-    // Yolk (behind the shell, rises out once the top is off).
-    if (yolk > 0) {
-      final r = w * 0.34 * yolk;
-      final yc = Offset(center.dx, center.dy - h * 0.08 - h * 0.22 * split);
-      canvas.drawCircle(
-        yc,
-        r * 1.25,
-        Paint()..color = EggColors.yolk.withValues(alpha: 0.18 * yolk),
-      );
-      canvas.drawCircle(yc, r, Paint()..color = EggColors.yolk);
-      canvas.drawCircle(
-        yc.translate(-r * 0.35, -r * 0.35),
-        r * 0.22,
-        Paint()..color = Colors.white.withValues(alpha: 0.55),
-      );
-      // A small happy face on the yolk.
-      if (yolk > 0.6) {
-        final face = Paint()
-          ..color = const Color(0xFF5A3A00)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = r * 0.07
-          ..strokeCap = StrokeCap.round;
-        final eyeY = yc.dy - r * 0.05;
-        canvas.drawCircle(Offset(yc.dx - r * 0.3, eyeY), r * 0.06,
-            Paint()..color = const Color(0xFF5A3A00));
-        canvas.drawCircle(Offset(yc.dx + r * 0.3, eyeY), r * 0.06,
-            Paint()..color = const Color(0xFF5A3A00));
-        canvas.drawArc(
-          Rect.fromCenter(
-              center: Offset(yc.dx, yc.dy + r * 0.12),
-              width: r * 0.6,
-              height: r * 0.4),
-          0.2,
-          math.pi - 0.4,
-          false,
-          face,
-        );
-      }
+    // The mascot (behind the shell) rises out once the top is off: a
+    // calm face first, then a smile.
+    if (pop > 0) {
+      final mw = w * 0.78;
+      final mh = mw * 1.2;
+      final hiddenTop = eggRect.top + h * 0.34;
+      final shownTop = eggRect.top - h * 0.18;
+      final top = hiddenTop + (shownTop - hiddenTop) * pop;
+      canvas.save();
+      canvas.translate(center.dx - mw / 2, top);
+      EggMascotPainter(
+        mood: smiling ? EggMood.happy : EggMood.neutral,
+        blink: 0,
+        dark: dark,
+      ).paint(canvas, Size(mw, mh));
+      canvas.restore();
     }
 
     // Bottom half of the shell.
