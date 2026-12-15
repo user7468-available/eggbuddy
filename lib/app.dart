@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/settings_controller.dart';
 import 'core/theme.dart';
-import 'core/widgets/egg_mascot.dart';
+import 'core/widgets/egg_crack_splash.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_shell.dart';
@@ -32,24 +32,40 @@ class EggBuddyApp extends ConsumerWidget {
   }
 }
 
-class _AuthGate extends ConsumerWidget {
+class _AuthGate extends ConsumerStatefulWidget {
   const _AuthGate();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends ConsumerState<_AuthGate> {
+  /// The egg-cracking intro always plays once at start-up, even when the
+  /// saved login loads instantly; after that the app moves on as soon as
+  /// the login state is known.
+  bool _introDone = false;
+
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 400),
-      child: auth.when(
+    final Widget child;
+    if (!_introDone || auth.isLoading) {
+      child = EggCrackSplash(
+        key: const ValueKey('splash'),
+        onDone: () => setState(() => _introDone = true),
+      );
+    } else {
+      child = auth.when(
         data: (user) => user == null
             ? const LoginScreen(key: ValueKey('login'))
             : const HomeShell(key: ValueKey('home')),
-        loading: () => const Scaffold(
-          key: ValueKey('splash'),
-          body: Center(child: EggMascot(size: 140)),
-        ),
+        loading: () => const SizedBox.shrink(),
         error: (_, _) => const LoginScreen(key: ValueKey('login')),
-      ),
+      );
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 450),
+      child: child,
     );
   }
 }

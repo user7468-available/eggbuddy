@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/decor.dart';
 import '../../core/widgets/egg_mascot.dart';
+import '../../core/widgets/theme_toggle.dart';
 import 'auth_controller.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -57,7 +58,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: WarmBackground(
         accent: EggColors.yolk,
         child: SafeArea(
-          child: Center(
+          child: Stack(
+            children: [
+              Positioned.fill(child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: ConstrainedBox(
@@ -243,6 +246,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
             ),
+          )),
+              const Positioned(
+                top: 12,
+                right: 16,
+                child: ThemeToggleButton(),
+              ),
+            ],
           ),
         ),
       ),

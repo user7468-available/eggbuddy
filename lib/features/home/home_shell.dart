@@ -5,6 +5,7 @@ import '../../core/settings_controller.dart';
 import '../../core/theme.dart';
 import '../../core/update/update_ui.dart';
 import '../../core/widgets/decor.dart';
+import '../../core/widgets/theme_toggle.dart';
 import '../auth/auth_controller.dart';
 import 'tabs.dart';
 
@@ -106,7 +107,7 @@ Future<void> showSettingsSheet(BuildContext context, WidgetRef ref) {
                     ButtonSegment(
                         value: ThemeMode.dark,
                         icon: Icon(Icons.dark_mode_rounded),
-                        label: Text('Dark')),
+                        label: Text('Black')),
                   ],
                   selected: {mode},
                   onSelectionChanged: (s) =>
@@ -207,6 +208,8 @@ class PageScaffold extends StatelessWidget {
           toolbarHeight: 76,
           title: Text(title),
           actions: const [
+            ThemeToggleButton(),
+            SizedBox(width: 10),
             Padding(
               padding: EdgeInsets.only(right: 16),
               child: SettingsButton(),
