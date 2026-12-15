@@ -186,9 +186,9 @@ class EggCrackPainter extends CustomPainter {
       // EggBuddy's face screen, behind both shell pieces, seen in the gap.
       final screen = RRect.fromRectAndRadius(
         Rect.fromLTRB(
-          center.dx - w * 0.29,
+          center.dx - w * 0.40,
           crackY - lift - h * 0.04,
-          center.dx + w * 0.29,
+          center.dx + w * 0.40,
           crackY + h * 0.12,
         ),
         Radius.circular(w * 0.08),
@@ -210,7 +210,7 @@ class EggCrackPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = w * 0.034
         ..strokeCap = StrokeCap.round;
-      for (final x in [center.dx - w * 0.14, center.dx + w * 0.14]) {
+      for (final x in [center.dx - w * 0.19, center.dx + w * 0.19]) {
         if (smiling) {
           canvas.drawArc(
             Rect.fromCenter(
