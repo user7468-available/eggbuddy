@@ -72,7 +72,7 @@ void main() {
     expect(find.text('Forward'), findsNothing);
   });
 
-  testWidgets('full screen also fits a phone held upright', (tester) async {
+  testWidgets('upright full screen hides the movement buttons', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -87,7 +87,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull); // no overflow
-    expect(find.text('Forward'), findsOneWidget);
+    // Upright: no movement buttons over the picture, just a hint.
+    expect(find.text('Forward'), findsNothing);
+    expect(find.byKey(const Key('turn-to-drive')), findsOneWidget);
   });
 
   testWidgets('reset clears game stars', (tester) async {

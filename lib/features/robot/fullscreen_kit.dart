@@ -68,20 +68,7 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
         backgroundColor: Colors.black,
         body: Stack(
           children: [
-            // Upright: picture near the top so the movement buttons below
-            // cover as little of it as possible.
-            Positioned.fill(
-              child: landscape
-                  ? Center(child: widget.picture)
-                  : SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 140),
-                        child: Align(
-                            alignment: Alignment.topCenter,
-                            child: widget.picture),
-                      ),
-                    ),
-            ),
+            Positioned.fill(child: Center(child: widget.picture)),
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -94,12 +81,7 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
                       child: Wrap(
                         spacing: 8,
                         runSpacing: 8,
-                        children: [
-                          ...widget.status,
-                          // In portrait the actions sit up here, so the
-                          // movement buttons get the bottom of the screen.
-                          if (!landscape) ...widget.actions,
-                        ],
+                        children: widget.status,
                       ),
                     ),
                     Positioned(
@@ -112,34 +94,38 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
                     ),
-                    if (landscape)
-                      Positioned(
-                        left: 0,
-                        bottom: 0,
-                        right: 280,
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.end,
-                          children: [...widget.actions, const SpeedChip()],
-                        ),
+                    // Sideways: actions bottom left, movement buttons bottom
+                    // right. Upright the buttons would cover the picture, so
+                    // only the actions show, with a hint to turn the phone.
+                    Positioned(
+                      left: 0,
+                      bottom: 0,
+                      right: landscape ? 280 : 0,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.end,
+                        children: [
+                          ...widget.actions,
+                          if (landscape)
+                            const SpeedChip()
+                          else
+                            const OverlayChip(
+                              key: Key('turn-to-drive'),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.screen_rotation_rounded),
+                                  SizedBox(width: 8),
+                                  Text('Turn sideways to drive'),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
+                    ),
                     if (landscape)
-                      const Positioned(right: 0, bottom: 0, child: DrivePad())
-                    else
-                      const Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SpeedChip(),
-                            SizedBox(height: 10),
-                            DrivePad(),
-                          ],
-                        ),
-                      ),
+                      const Positioned(right: 0, bottom: 0, child: DrivePad()),
                   ],
                 ),
               ),
