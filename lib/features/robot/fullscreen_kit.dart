@@ -117,7 +117,9 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
                                 children: [
                                   Icon(Icons.screen_rotation_rounded),
                                   SizedBox(width: 8),
-                                  Text('Turn sideways to drive'),
+                                  Flexible(
+                                    child: Text('Turn sideways to drive'),
+                                  ),
                                 ],
                               ),
                             ),
