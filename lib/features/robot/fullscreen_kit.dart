@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,10 +11,12 @@ import 'robot_controller.dart';
 
 /// Full-screen camera frame shared by the robot camera and Vision.
 ///
-/// The picture sits in the middle. Small round buttons sit around it: close
-/// (top right), status chips (top left), actions (left side when sideways,
-/// bottom when upright) and, for the robot cameras, the movement buttons on
-/// the right. Tapping the picture hides or shows the buttons.
+/// The picture sits in the middle on the EggBuddy night background. Small
+/// see-through buttons sit in the empty bands around it: close (top right),
+/// status chips (top left), actions (left side when sideways, bottom when
+/// upright) and, for the robot cameras, the movement buttons on the right.
+/// Tapping the picture hides or shows the buttons, and they fade by
+/// themselves after [hideAfter] without a touch.
 class CameraFullScreen extends StatefulWidget {
   const CameraFullScreen({
     super.key,
@@ -39,12 +43,31 @@ class CameraFullScreen extends StatefulWidget {
   /// camera, which is not on the robot.
   final bool drive;
 
+  /// Buttons fade after this long without a touch.
+  static const hideAfter = Duration(seconds: 4);
+
   @override
   State<CameraFullScreen> createState() => _CameraFullScreenState();
 }
 
 class _CameraFullScreenState extends State<CameraFullScreen> {
   bool _controls = true;
+  Timer? _hideTimer;
+  int _fingers = 0;
+
+  void _armHide() {
+    _hideTimer?.cancel();
+    // Never fade while a finger is down (holding a drive arrow).
+    if (!_controls || _fingers > 0) return;
+    _hideTimer = Timer(CameraFullScreen.hideAfter, () {
+      if (mounted && _fingers == 0) setState(() => _controls = false);
+    });
+  }
+
+  void _toggle() {
+    setState(() => _controls = !_controls);
+    _armHide();
+  }
 
   @override
   void initState() {
@@ -56,10 +79,12 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
       ]);
     }
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _armHide();
   }
 
   @override
   void dispose() {
+    _hideTimer?.cancel();
     // Back to the app's normal rule and visible system bars.
     AppOrientation.apply();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -71,7 +96,7 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
     final landscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final drive = widget.drive && landscape;
-    const gap = SizedBox(width: 12, height: 12);
+    const gap = SizedBox(width: 10, height: 10);
 
     Widget controls(Widget child) => IgnorePointer(
           ignoring: !_controls,
@@ -85,113 +110,186 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                key: const Key('fs-picture'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _controls = !_controls),
-                child: Center(child: widget.picture),
-              ),
-            ),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      left: 0,
-                      top: 0,
-                      right: 64,
-                      child: controls(Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: widget.status,
-                      )),
-                    ),
-                    // Close stays visible even when the buttons are hidden.
-                    Positioned(
-                      right: 0,
-                      top: 0,
-                      child: OverlayIconButton(
-                        key: const Key('exit-fullscreen'),
-                        icon: Icons.close_rounded,
-                        tooltip: 'Leave full screen',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                      ),
-                    ),
-                    if (landscape)
-                      Positioned(
-                        left: 0,
-                        top: 56,
-                        bottom: 0,
-                        child: controls(Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (final a in widget.actions) ...[a, gap],
-                          ],
-                        )),
-                      )
-                    else
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: controls(Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                for (final (i, a) in widget.actions.indexed) ...[
-                                  if (i > 0) gap,
-                                  a,
-                                ],
-                              ],
-                            ),
-                            if (widget.drive) ...[
-                              gap,
-                              const OverlayChip(
-                                key: Key('turn-to-drive'),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.screen_rotation_rounded),
-                                    SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text('Turn sideways to drive'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ],
-                        )),
-                      ),
-                    if (drive)
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: controls(const Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            SpeedChip(),
-                            SizedBox(height: 8),
-                            DrivePad(),
-                          ],
-                        )),
-                      ),
-                  ],
+        backgroundColor: _Night.base,
+        body: Listener(
+          // Any touch keeps the buttons up; the timer restarts on release.
+          onPointerDown: (_) {
+            _fingers++;
+            _hideTimer?.cancel();
+          },
+          onPointerUp: (_) {
+            _fingers = (_fingers - 1).clamp(0, 10);
+            _armHide();
+          },
+          onPointerCancel: (_) {
+            _fingers = (_fingers - 1).clamp(0, 10);
+            _armHide();
+          },
+          child: Stack(
+            children: [
+              const Positioned.fill(child: NightBackdrop()),
+              Positioned.fill(
+                child: GestureDetector(
+                  key: const Key('fs-picture'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _toggle,
+                  child: Center(child: widget.picture),
                 ),
               ),
-            ),
-          ],
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        right: 64,
+                        child: controls(Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: widget.status,
+                        )),
+                      ),
+                      // Close stays visible even when the buttons are hidden.
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: OverlayButton(
+                          key: const Key('exit-fullscreen'),
+                          icon: Icons.close_rounded,
+                          label: 'Leave full screen',
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                      ),
+                      if (landscape)
+                        Positioned(
+                          left: 0,
+                          top: 56,
+                          bottom: 0,
+                          child: controls(Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              for (final a in widget.actions) ...[a, gap],
+                            ],
+                          )),
+                        )
+                      else
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: controls(Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  for (final (i, a) in widget.actions.indexed) ...[
+                                    if (i > 0) gap,
+                                    a,
+                                  ],
+                                ],
+                              ),
+                              if (widget.drive) ...[
+                                gap,
+                                const OverlayChip(
+                                  key: Key('turn-to-drive'),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.screen_rotation_rounded),
+                                      SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text('Turn sideways to drive'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          )),
+                        ),
+                      if (drive)
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: controls(const Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              SpeedChip(),
+                              SizedBox(height: 8),
+                              DrivePad(),
+                            ],
+                          )),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// The EggBuddy night colours behind the full-screen picture.
+abstract final class _Night {
+  static const base = Color(0xFF1B1C38);
+  static const top = Color(0xFF1E2140);
+  static const mid = Color(0xFF2B1F45);
+  static const bottom = Color(0xFF14162B);
+}
+
+/// Navy-to-purple gradient with a soft egg-yolk glow at the bottom and a
+/// faint dot pattern, so the bands around the picture are not plain black.
+class NightBackdrop extends StatelessWidget {
+  const NightBackdrop({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const DecoratedBox(
+      key: Key('fs-backdrop'),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment(-0.6, -1),
+          end: Alignment(0.6, 1),
+          colors: [_Night.top, _Night.mid, _Night.bottom],
+          stops: [0, 0.55, 1],
+        ),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, 1.4),
+            radius: 0.9,
+            colors: [Color(0x55FFB84A), Color(0x00FFB84A)],
+          ),
+        ),
+        child: CustomPaint(painter: _DotsPainter(), size: Size.infinite),
+      ),
+    );
+  }
+}
+
+class _DotsPainter extends CustomPainter {
+  const _DotsPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0x12FFFFFF);
+    const step = 18.0;
+    for (var y = step / 2; y < size.height; y += step) {
+      for (var x = step / 2; x < size.width; x += step) {
+        canvas.drawCircle(Offset(x, y), 1.2, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DotsPainter oldDelegate) => false;
 }
 
 /// Opens [page] as a full-screen route (no slide animation, feels instant).
@@ -215,16 +313,16 @@ class OverlayChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: color ?? Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(12),
+        color: color ?? Colors.black.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: DefaultTextStyle.merge(
         style: const TextStyle(
-            color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800),
+            color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
         child: IconTheme(
-          data: const IconThemeData(color: Colors.white, size: 18),
+          data: const IconThemeData(color: Colors.white, size: 15),
           child: child,
         ),
       ),
@@ -248,14 +346,14 @@ class OverlayButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Color? color;
 
-  static const double size = 48;
+  static const double size = 38;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
     final fill = color != null && enabled
-        ? color!.withValues(alpha: 0.9)
-        : Colors.black.withValues(alpha: 0.5);
+        ? color!.withValues(alpha: 0.85)
+        : Colors.white.withValues(alpha: 0.14);
     return Tooltip(
       message: label,
       child: Semantics(
@@ -267,8 +365,10 @@ class OverlayButton extends StatelessWidget {
           color: fill,
           shape: CircleBorder(
             side: BorderSide(
-              color: Colors.white.withValues(alpha: enabled ? 0.6 : 0.25),
-              width: 1.5,
+              color: color != null && enabled
+                  ? color!
+                  : Colors.white.withValues(alpha: enabled ? 0.3 : 0.15),
+              width: 1,
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -278,7 +378,7 @@ class OverlayButton extends StatelessWidget {
               width: size,
               height: size,
               child: Icon(icon,
-                  size: 24,
+                  size: 19,
                   color: Colors.white.withValues(alpha: enabled ? 1 : 0.35)),
             ),
           ),
@@ -334,7 +434,7 @@ class SpeedChip extends ConsumerWidget {
     final ctrl = ref.read(robotControllerProvider.notifier);
     return OverlayChip(
       child: SizedBox(
-        width: 126,
+        width: 116,
         child: Row(
           children: [
             Semantics(label: 'Speed', child: Text('$speed')),
@@ -366,7 +466,7 @@ class SpeedChip extends ConsumerWidget {
 class DrivePad extends ConsumerWidget {
   const DrivePad({super.key});
 
-  static const double _size = 46;
+  static const double _size = 36;
   static const double _gap = 4;
 
   @override
@@ -461,14 +561,15 @@ class _PadButton extends StatelessWidget {
           width: DrivePad._size,
           height: DrivePad._size,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
+            borderRadius: BorderRadius.circular(10),
             color: active
                 ? color.withValues(alpha: 0.95)
-                : Colors.black.withValues(alpha: 0.35),
-            border: Border.all(color: color, width: 2.5),
+                : Colors.white.withValues(alpha: 0.12),
+            border: Border.all(
+                color: active ? color : Colors.white.withValues(alpha: 0.28)),
           ),
           child: Icon(icon,
-              size: 24,
+              size: 20,
               color: Colors.white.withValues(alpha: enabled ? 1 : 0.45)),
         ),
       ),
@@ -490,16 +591,17 @@ class _PadStop extends StatelessWidget {
       child: Material(
         color: enabled
             ? const Color(0xFFE53935).withValues(alpha: 0.9)
-            : Colors.black.withValues(alpha: 0.35),
+            : Colors.white.withValues(alpha: 0.12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           side: BorderSide(
-              color: enabled ? const Color(0xFFE53935) : Colors.grey,
-              width: 2.5),
+              color: enabled
+                  ? const Color(0xFFE53935)
+                  : Colors.white.withValues(alpha: 0.2)),
         ),
         child: InkWell(
           key: const Key('pad-stop'),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           onTap: onPressed,
           child: SizedBox(
             width: DrivePad._size,
@@ -508,7 +610,7 @@ class _PadStop extends StatelessWidget {
               child: Text('STOP',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: enabled ? 1 : 0.45),
-                    fontSize: 11,
+                    fontSize: 9,
                     fontWeight: FontWeight.w900,
                   )),
             ),

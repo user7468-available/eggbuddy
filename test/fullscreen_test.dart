@@ -146,6 +146,56 @@ void main() {
     expect(taps, 1);
   });
 
+  testWidgets('buttons fade by themselves, not while a finger is down',
+      (tester) async {
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var taps = 0;
+    await _pump(
+      tester,
+      CameraFullScreen(
+        picture: const ColoredBox(color: Colors.blueGrey),
+        actions: [
+          OverlayButton(
+              icon: Icons.refresh_rounded,
+              label: 'Reset',
+              onPressed: () => taps++),
+        ],
+      ),
+    );
+    expect(find.byKey(const Key('fs-backdrop')), findsOneWidget);
+    bool shown() => !tester
+        .widget<IgnorePointer>(find
+            .ancestor(
+                of: find.byTooltip('Reset'),
+                matching: find.byType(IgnorePointer))
+            .first)
+        .ignoring;
+
+    // A finger held down (e.g. on a drive arrow) keeps them up.
+    final hold = await tester.startGesture(const Offset(30, 30));
+    await tester.pump(const Duration(seconds: 6));
+    expect(shown(), isTrue);
+    // Slide off before letting go, so it isn't a tap on the picture.
+    await hold.moveBy(const Offset(0, 60));
+    await hold.up();
+
+    // 4 s after the last touch they fade.
+    await tester.pump(const Duration(seconds: 3));
+    expect(shown(), isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(shown(), isFalse);
+
+    // Tap the picture: back again, and usable.
+    await tester.tapAt(const Offset(422, 195));
+    await tester.pumpAndSettle();
+    expect(shown(), isTrue);
+    await tester.tap(find.byTooltip('Reset'));
+    expect(taps, 1);
+  });
+
   testWidgets('reset clears game stars', (tester) async {
     final c = await _pump(tester, const SizedBox());
     await c
