@@ -129,6 +129,32 @@ void main() {
     }
   });
 
+  test('fall detector: something already lying (never stood) does not alarm',
+      () {
+    // e.g. a pile of clothes on a bed that looks like a lying body
+    final f = FallDetector();
+    for (var i = 0; i < 120; i++) {
+      expect(f.update(standing(ms: i * 100, hipY: 0.88, tilt: 0.7)), isNull);
+    }
+  });
+
+  test('fall detector: after "I\'m OK" it waits until they stand again', () {
+    final f = FallDetector(cooldown: Duration.zero);
+    FallResult? r;
+    var ms = 0;
+    for (var i = 0; i < 5; i++) {
+      r ??= f.update(standing(ms: ms += 100));
+    }
+    for (var i = 0; i < 60; i++) {
+      r ??= f.update(standing(ms: ms += 100, hipY: 0.88, tilt: 0.7));
+    }
+    expect(r, isNotNull);
+    f.reset(); // user answered
+    for (var i = 0; i < 80; i++) {
+      expect(f.update(standing(ms: ms += 100, hipY: 0.88, tilt: 0.7)), isNull);
+    }
+  });
+
   test('mood estimator', () {
     final m = MoodEstimator();
     MoodReading? r;

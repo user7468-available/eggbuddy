@@ -390,6 +390,8 @@ class VisionFullScreen extends ConsumerWidget {
 
     return CameraFullScreen(
       forceLandscape: robotCam,
+      // The phone camera is not on the robot, so no movement buttons.
+      drive: robotCam,
       picture: picture,
       status: [
         if (v.exercise != ExerciseType.none)
@@ -832,6 +834,13 @@ class _FallDialog extends StatelessWidget {
         SizedBox(
           width: double.infinity,
           child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: scheme.onErrorContainer,
+              side: BorderSide(color: scheme.onErrorContainer, width: 2),
+              minimumSize: const Size(0, 64),
+              textStyle:
+                  const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
             onPressed: () => Navigator.pop(context, false),
             child: const Text('I need help'),
           ),

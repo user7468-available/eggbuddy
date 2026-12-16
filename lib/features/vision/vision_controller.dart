@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:eggbuddy_vision/eggbuddy_vision.dart';
 
+import '../../core/orientation_lock.dart';
 import '../../core/permissions.dart';
 import '../../core/speech.dart';
 import '../../core/widgets/egg_mascot.dart';
@@ -272,6 +273,7 @@ class VisionController extends Notifier<VisionState> {
   void _stopSources() {
     final cam = _camera;
     _camera = null;
+    AppOrientation.phoneCameraOn = false;
     if (cam != null) {
       () async {
         try {
@@ -313,6 +315,13 @@ class VisionController extends Notifier<VisionState> {
           Platform.isIOS ? ImageFormatGroup.bgra8888 : ImageFormatGroup.nv21,
     );
     await ctrl.initialize();
+    // Keep the screen and the capture upright; see AppOrientation.
+    AppOrientation.phoneCameraOn = true;
+    try {
+      await ctrl.lockCaptureOrientation(DeviceOrientation.portraitUp);
+    } catch (e) {
+      debugPrint('lockCaptureOrientation: $e');
+    }
     _camera = ctrl;
     state = state.copyWith(cameraReady: true);
     await ctrl.startImageStream((img) => _onCameraImage(img, desc, ctrl));
@@ -341,7 +350,12 @@ class VisionController extends Notifier<VisionState> {
     final rotationDeg = cameraFrameRotation(
       ios: Platform.isIOS,
       sensorOrientation: desc.sensorOrientation,
-      deviceOrientationDeg: _orientationDeg[ctrl.value.deviceOrientation] ?? 0,
+      // The capture is locked upright, so use that rather than the live
+      // angle (which can be stale after the phone turns).
+      deviceOrientationDeg: _orientationDeg[
+              ctrl.value.lockedCaptureOrientation ??
+                  ctrl.value.deviceOrientation] ??
+          0,
       frontCamera: desc.lensDirection == CameraLensDirection.front,
     );
     if (img.planes.isEmpty) return;

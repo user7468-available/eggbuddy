@@ -267,15 +267,22 @@ class FallResult {
 ///  A) the hips drop fast (> 25 % of image height in < 1 s) and the body
 ///     then stays tilted / low for 1.5 s, or
 ///  B) the person is lying (torso tilt > 65°) near the floor for 4 s.
-/// One alert per [cooldown].
+/// Either only counts if a standing person was seen in the last
+/// [uprightWindow]: a pile of clothes or a person already lying in bed never
+/// stood up, so it does not raise an alert. One alert per [cooldown].
 class FallDetector {
-  FallDetector({this.cooldown = const Duration(seconds: 30)});
+  FallDetector({
+    this.cooldown = const Duration(seconds: 30),
+    this.uprightWindow = const Duration(minutes: 2),
+  });
 
   final Duration cooldown;
+  final Duration uprightWindow;
   final _history = <(DateTime, double)>[]; // hip y over the last 1.2 s
   DateTime? _dropAt;
   DateTime? _lyingSince;
   DateTime? _lastAlert;
+  DateTime? _uprightAt;
 
   FallResult? update(Body body) {
     final hip = body.mid(Lm.leftHip, Lm.rightHip);
@@ -291,6 +298,7 @@ class FallDetector {
     if (hip.y - minY > 0.25) _dropAt ??= now;
 
     final lying = (tilt != null && tilt > 65) || hip.y > 0.8;
+    if (!lying && tilt != null && tilt < 30) _uprightAt = now;
     if (lying) {
       _lyingSince ??= now;
     } else {
@@ -302,6 +310,9 @@ class FallDetector {
 
     if (_lastAlert != null && now.difference(_lastAlert!) < cooldown) {
       return null;
+    }
+    if (_uprightAt == null || now.difference(_uprightAt!) > uprightWindow) {
+      return null; // never seen standing: not a fall
     }
 
     if (_dropAt != null &&
@@ -327,10 +338,13 @@ class FallDetector {
     _history.clear();
   }
 
+  /// After the person answered: they must be seen standing again before
+  /// the next alert.
   void reset() {
     _history.clear();
     _dropAt = null;
     _lyingSince = null;
+    _uprightAt = null;
   }
 }
 

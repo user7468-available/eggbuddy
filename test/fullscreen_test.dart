@@ -56,20 +56,20 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    for (final label in ['Forward', 'Back', 'Left', 'Right', 'STOP']) {
-      expect(find.text(label), findsOneWidget, reason: label);
+    for (final k in ['forward', 'back', 'left', 'right', 'stop']) {
+      expect(find.byKey(Key('pad-$k')), findsOneWidget, reason: k);
     }
     expect(find.byType(SpeedChip), findsOneWidget);
     // Not connected: buttons are shown but say so.
     expect(find.text('Robot not connected'), findsOneWidget);
 
-    await tester.tap(find.text('Reset'));
+    await tester.tap(find.byTooltip('Reset'));
     expect(reset, 1);
 
     await tester.tap(find.byKey(const Key('exit-fullscreen')));
     await tester.pumpAndSettle();
     expect(find.text('open'), findsOneWidget);
-    expect(find.text('Forward'), findsNothing);
+    expect(find.byKey(const Key('pad-forward')), findsNothing);
   });
 
   testWidgets('upright full screen hides the movement buttons', (tester) async {
@@ -88,8 +88,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull); // no overflow
     // Upright: no movement buttons over the picture, just a hint.
-    expect(find.text('Forward'), findsNothing);
+    expect(find.byKey(const Key('pad-forward')), findsNothing);
     expect(find.byKey(const Key('turn-to-drive')), findsOneWidget);
+  });
+
+  testWidgets('phone camera full screen has no movement buttons',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _pump(
+      tester,
+      CameraFullScreen(
+        drive: false,
+        picture: const ColoredBox(color: Colors.blueGrey),
+        actions: [
+          OverlayButton(
+              icon: Icons.stop_rounded, label: 'Stop', onPressed: () {}),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('pad-forward')), findsNothing);
+    expect(find.byKey(const Key('turn-to-drive')), findsNothing);
+    expect(find.byTooltip('Stop'), findsOneWidget);
+  });
+
+  testWidgets('tap the picture hides the buttons, tap again shows them',
+      (tester) async {
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var taps = 0;
+    await _pump(
+      tester,
+      CameraFullScreen(
+        picture: const ColoredBox(color: Colors.blueGrey),
+        actions: [
+          OverlayButton(
+              icon: Icons.refresh_rounded,
+              label: 'Reset',
+              onPressed: () => taps++),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(422, 195)); // middle of the picture
+    await tester.pumpAndSettle();
+    // A hidden button doesn't react; the tap lands on the picture and
+    // brings the buttons back.
+    await tester.tap(find.byTooltip('Reset'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(taps, 0);
+    expect(find.byKey(const Key('exit-fullscreen')), findsOneWidget);
+    await tester.tap(find.byTooltip('Reset'));
+    expect(taps, 1);
   });
 
   testWidgets('reset clears game stars', (tester) async {

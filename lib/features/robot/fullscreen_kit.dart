@@ -2,15 +2,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/orientation_lock.dart';
 import '../../core/theme.dart';
 import 'ble_protocol.dart';
 import 'robot_controller.dart';
 
 /// Full-screen camera frame shared by the robot camera and Vision.
 ///
-/// The picture fills the screen; on top float a close button, status chips
-/// (top left), action chips (bottom left) and the robot's movement buttons
-/// (bottom right), so the robot can be driven while watching.
+/// The picture sits in the middle. Small round buttons sit around it: close
+/// (top right), status chips (top left), actions (left side when sideways,
+/// bottom when upright) and, for the robot cameras, the movement buttons on
+/// the right. Tapping the picture hides or shows the buttons.
 class CameraFullScreen extends StatefulWidget {
   const CameraFullScreen({
     super.key,
@@ -18,6 +20,7 @@ class CameraFullScreen extends StatefulWidget {
     this.status = const [],
     this.actions = const [],
     this.forceLandscape = false,
+    this.drive = true,
   });
 
   /// The camera image (with any overlay), centred and letter-boxed.
@@ -26,18 +29,23 @@ class CameraFullScreen extends StatefulWidget {
   /// Small read-only chips in the top-left corner (LIVE, rep count…).
   final List<Widget> status;
 
-  /// Buttons in the bottom-left corner (Reset, Stop, Flip camera…).
+  /// Round [OverlayButton]s: Stop, Reset, Flip camera…
   final List<Widget> actions;
 
-  /// Turn the screen sideways while open. Used for the robot camera; the
-  /// phone camera follows however the phone is held.
+  /// Turn the screen sideways while open (robot cameras).
   final bool forceLandscape;
+
+  /// Show the robot's movement buttons (sideways only). Off for the phone
+  /// camera, which is not on the robot.
+  final bool drive;
 
   @override
   State<CameraFullScreen> createState() => _CameraFullScreenState();
 }
 
 class _CameraFullScreenState extends State<CameraFullScreen> {
+  bool _controls = true;
+
   @override
   void initState() {
     super.initState();
@@ -52,8 +60,8 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
 
   @override
   void dispose() {
-    // Back to the app's normal behaviour: any orientation, bars visible.
-    SystemChrome.setPreferredOrientations(const []);
+    // Back to the app's normal rule and visible system bars.
+    AppOrientation.apply();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
@@ -62,28 +70,48 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
   Widget build(BuildContext context) {
     final landscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
+    final drive = widget.drive && landscape;
+    const gap = SizedBox(width: 12, height: 12);
+
+    Widget controls(Widget child) => IgnorePointer(
+          ignoring: !_controls,
+          child: AnimatedOpacity(
+            opacity: _controls ? 1 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: child,
+          ),
+        );
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: Colors.black,
         body: Stack(
           children: [
-            Positioned.fill(child: Center(child: widget.picture)),
+            Positioned.fill(
+              child: GestureDetector(
+                key: const Key('fs-picture'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _controls = !_controls),
+                child: Center(child: widget.picture),
+              ),
+            ),
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(12),
                 child: Stack(
                   children: [
                     Positioned(
                       left: 0,
                       top: 0,
-                      right: 72,
-                      child: Wrap(
+                      right: 64,
+                      child: controls(Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: widget.status,
-                      ),
+                      )),
                     ),
+                    // Close stays visible even when the buttons are hidden.
                     Positioned(
                       right: 0,
                       top: 0,
@@ -94,40 +122,67 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
                     ),
-                    // Sideways: actions bottom left, movement buttons bottom
-                    // right. Upright the buttons would cover the picture, so
-                    // only the actions show, with a hint to turn the phone.
-                    Positioned(
-                      left: 0,
-                      bottom: 0,
-                      right: landscape ? 280 : 0,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.end,
-                        children: [
-                          ...widget.actions,
-                          if (landscape)
-                            const SpeedChip()
-                          else
-                            const OverlayChip(
-                              key: Key('turn-to-drive'),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.screen_rotation_rounded),
-                                  SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text('Turn sideways to drive'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
                     if (landscape)
-                      const Positioned(right: 0, bottom: 0, child: DrivePad()),
+                      Positioned(
+                        left: 0,
+                        top: 56,
+                        bottom: 0,
+                        child: controls(Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (final a in widget.actions) ...[a, gap],
+                          ],
+                        )),
+                      )
+                    else
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: controls(Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                for (final (i, a) in widget.actions.indexed) ...[
+                                  if (i > 0) gap,
+                                  a,
+                                ],
+                              ],
+                            ),
+                            if (widget.drive) ...[
+                              gap,
+                              const OverlayChip(
+                                key: Key('turn-to-drive'),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.screen_rotation_rounded),
+                                    SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text('Turn sideways to drive'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        )),
+                      ),
+                    if (drive)
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: controls(const Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            SpeedChip(),
+                            SizedBox(height: 8),
+                            DrivePad(),
+                          ],
+                        )),
+                      ),
                   ],
                 ),
               ),
@@ -160,16 +215,16 @@ class OverlayChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: color ?? Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: DefaultTextStyle.merge(
         style: const TextStyle(
-            color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+            color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800),
         child: IconTheme(
-          data: const IconThemeData(color: Colors.white, size: 22),
+          data: const IconThemeData(color: Colors.white, size: 18),
           child: child,
         ),
       ),
@@ -177,8 +232,9 @@ class OverlayChip extends StatelessWidget {
   }
 }
 
-/// Dark see-through button with an icon and a label, for the bottom-left
-/// actions on top of the picture.
+/// Small round see-through button on top of the picture. The label is not
+/// drawn (it would cover the picture) but is the tooltip and the
+/// screen-reader name.
 class OverlayButton extends StatelessWidget {
   const OverlayButton({
     super.key,
@@ -192,32 +248,39 @@ class OverlayButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Color? color;
 
+  static const double size = 48;
+
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    return Material(
-      color: (color ?? Colors.black).withValues(alpha: color == null ? 0.55 : 0.85),
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onPressed,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon,
-                  color: Colors.white.withValues(alpha: enabled ? 1 : 0.4),
-                  size: 26),
-              const SizedBox(width: 6),
-              Text(label,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: enabled ? 1 : 0.4),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  )),
-            ],
+    final fill = color != null && enabled
+        ? color!.withValues(alpha: 0.9)
+        : Colors.black.withValues(alpha: 0.5);
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: label,
+        excludeSemantics: true,
+        child: Material(
+          color: fill,
+          shape: CircleBorder(
+            side: BorderSide(
+              color: Colors.white.withValues(alpha: enabled ? 0.6 : 0.25),
+              width: 1.5,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Icon(icon,
+                  size: 24,
+                  color: Colors.white.withValues(alpha: enabled ? 1 : 0.35)),
+            ),
           ),
         ),
       ),
@@ -244,16 +307,16 @@ class OverlayIconButton extends StatelessWidget {
       child: Material(
         color: Colors.black.withValues(alpha: 0.55),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           side: const BorderSide(color: Colors.white, width: 2),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
           child: SizedBox(
-            width: 52,
-            height: 52,
-            child: Icon(icon, color: Colors.white, size: 30),
+            width: 44,
+            height: 44,
+            child: Icon(icon, color: Colors.white, size: 26),
           ),
         ),
       ),
@@ -271,12 +334,10 @@ class SpeedChip extends ConsumerWidget {
     final ctrl = ref.read(robotControllerProvider.notifier);
     return OverlayChip(
       child: SizedBox(
-        width: 230,
+        width: 126,
         child: Row(
           children: [
-            const Icon(Icons.speed_rounded),
-            const SizedBox(width: 6),
-            Text('$speed'),
+            Semantics(label: 'Speed', child: Text('$speed')),
             Expanded(
               child: SliderTheme(
                 data: SliderTheme.of(context).copyWith(
@@ -305,8 +366,8 @@ class SpeedChip extends ConsumerWidget {
 class DrivePad extends ConsumerWidget {
   const DrivePad({super.key});
 
-  static const double _size = 74;
-  static const double _gap = 8;
+  static const double _size = 46;
+  static const double _gap = 4;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -331,8 +392,12 @@ class DrivePad extends ConsumerWidget {
       children: [
         if (!enabled)
           const Padding(
-            padding: EdgeInsets.only(bottom: 8),
-            child: OverlayChip(child: Text('Robot not connected')),
+            padding: EdgeInsets.only(bottom: 6),
+            child: Text('Robot not connected',
+                style: TextStyle(
+                    color: Colors.white60,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700)),
           ),
         Row(mainAxisSize: MainAxisSize.min, children: [
           empty,
@@ -391,6 +456,7 @@ class _PadButton extends StatelessWidget {
         onTapUp: enabled ? (_) => onStop() : null,
         onTapCancel: enabled ? onStop : null,
         child: AnimatedContainer(
+          key: Key('pad-${label.toLowerCase()}'),
           duration: const Duration(milliseconds: 120),
           width: DrivePad._size,
           height: DrivePad._size,
@@ -399,22 +465,11 @@ class _PadButton extends StatelessWidget {
             color: active
                 ? color.withValues(alpha: 0.95)
                 : Colors.black.withValues(alpha: 0.35),
-            border: Border.all(color: color, width: 3),
+            border: Border.all(color: color, width: 2.5),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon,
-                  size: 34,
-                  color: Colors.white.withValues(alpha: enabled ? 1 : 0.45)),
-              Text(label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white.withValues(alpha: enabled ? 1 : 0.45),
-                  )),
-            ],
-          ),
+          child: Icon(icon,
+              size: 24,
+              color: Colors.white.withValues(alpha: enabled ? 1 : 0.45)),
         ),
       ),
     );
@@ -437,12 +492,14 @@ class _PadStop extends StatelessWidget {
             ? const Color(0xFFE53935).withValues(alpha: 0.9)
             : Colors.black.withValues(alpha: 0.35),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-              color: enabled ? const Color(0xFFE53935) : Colors.grey, width: 3),
+              color: enabled ? const Color(0xFFE53935) : Colors.grey,
+              width: 2.5),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          key: const Key('pad-stop'),
+          borderRadius: BorderRadius.circular(14),
           onTap: onPressed,
           child: SizedBox(
             width: DrivePad._size,
@@ -451,7 +508,7 @@ class _PadStop extends StatelessWidget {
               child: Text('STOP',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: enabled ? 1 : 0.45),
-                    fontSize: 16,
+                    fontSize: 11,
                     fontWeight: FontWeight.w900,
                   )),
             ),
