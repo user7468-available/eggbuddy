@@ -9,12 +9,17 @@ name: Release Android app
 #   git tag v1.2.0 && git push origin v1.2.0
 # The tag must match the pubspec version name.
 #
+# Or, without pushing a tag: Actions -> Release Android app -> Run workflow
+# (on main). It reads the version from pubspec.yaml, then creates the
+# v<version> tag and the release itself.
+#
 # Needs repo secret ANDROID_KEYSTORE_BASE64: the signing keystore, base64.
 # It must be the same key as every earlier APK, or phones refuse the update.
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -26,12 +31,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Tag must match pubspec version
+      - name: Work out the release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           want="$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([^+ ]+).*/\1/')"
-          tag="${GITHUB_REF_NAME#v}"
-          echo "pubspec=$want tag=$tag"
-          test "$want" = "$tag"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+            echo "pubspec=$want tag=$tag"
+            test "v$want" = "$tag"
+          else
+            # Started by hand: release from main only, never twice.
+            test "$GITHUB_REF_NAME" = main || { echo "Run this on main"; exit 1; }
+            tag="v$want"
+            if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "$tag is already released: bump version in pubspec.yaml first"
+              exit 1
+            fi
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -77,6 +95,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.apk \
-            --title "EggBuddy $GITHUB_REF_NAME" \
+          gh release create "$TAG" dist/*.apk \
+            --target "$GITHUB_SHA" \
+            --title "EggBuddy $TAG" \
             --notes-file RELEASE_NOTES.md

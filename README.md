@@ -24,7 +24,7 @@ iPhone: see [IPHONE_INSTALL.md](IPHONE_INSTALL.md).
 ## Releasing a new version
 
 1. Bump `version:` in `pubspec.yaml` (e.g. `1.3.0+4`) and write what's new in `RELEASE_NOTES.md` (short and plain: the app shows it to users).
-2. Commit and push to `main`, then `git tag v1.3.0 && git push origin v1.3.0`.
+2. Commit and push to `main`, then either `git tag v1.3.0 && git push origin v1.3.0`, or on GitHub: **Actions → Release Android app → Run workflow** (on `main`), which makes the tag itself.
 3. GitHub Actions builds signed APKs and publishes the release; phones are offered the update.
 
 The APKs must always be signed with the same key (repo secret `ANDROID_KEYSTORE_BASE64`, backup kept off-repo), or phones refuse the update.
