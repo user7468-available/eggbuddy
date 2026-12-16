@@ -1,2 +1,5 @@
-- EggBuddy can now update itself: when a new version is ready, it asks you.
-- Settings shows the app version and a "Check for updates" button.
+- New look: clean light theme and a true-black theme. Tap the sun/moon button to switch.
+- EggBuddy now hatches from its egg when the app opens.
+- Full screen camera: tap the corner button on any camera picture. You can still drive the robot with the arrow buttons.
+- Reset buttons for the robot camera, the phone camera and Play game progress.
+- Vision now tracks the whole body more accurately, and Start no longer closes the app on iPhone.
