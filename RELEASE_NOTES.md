@@ -1,5 +1,5 @@
-- New look: clean light theme and a true-black theme. Tap the sun/moon button to switch.
-- EggBuddy now hatches from its egg when the app opens.
-- Full screen camera: tap the corner button on any camera picture. You can still drive the robot with the arrow buttons.
-- Reset buttons for the robot camera, the phone camera and Play game progress.
-- Vision now tracks the whole body more accurately, and Start no longer closes the app on iPhone.
+- Full screen camera has a new night background instead of plain black.
+- Smaller see-through buttons that stay out of the picture, and fade after 4 seconds. Tap the picture to bring them back.
+- Phone camera stays upright, so the picture no longer gets stuck sideways. Drive buttons only show for the robot camera.
+- Fewer false "Are you okay?" alerts: a fall alert now needs you to have been standing first.
+- "I need help" button is easier to read.
