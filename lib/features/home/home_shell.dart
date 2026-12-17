@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings_controller.dart';
+import '../../core/speech.dart';
+import '../../core/voice_clips.dart';
 import '../../core/theme.dart';
 import '../../core/update/update_ui.dart';
 import '../../core/widgets/decor.dart';
@@ -113,6 +115,9 @@ Future<void> showSettingsSheet(BuildContext context, WidgetRef ref) {
                   onSelectionChanged: (s) =>
                       ref.read(themeModeProvider.notifier).set(s.first),
                 ),
+                const SizedBox(height: 24),
+                const SectionTitle('Narrator voice', color: EggColors.yolkDeep),
+                const NarratorSettingsPanel(),
                 if (updatesSupported) ...[
                   const SizedBox(height: 24),
                   const SectionTitle('App', color: EggColors.yolkDeep),
@@ -225,6 +230,77 @@ class PageScaffold extends StatelessWidget {
               ...children,
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Phone voice or the recorded EggBuddy voice, female or male.
+class NarratorSettingsPanel extends ConsumerWidget {
+  const NarratorSettingsPanel({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final n = ref.watch(narratorProvider);
+    final lib = ref.watch(voiceLibraryProvider).value ?? VoiceLibrary.empty;
+    final notifier = ref.read(narratorProvider.notifier);
+    final style = SegmentedButton.styleFrom(
+      minimumSize: const Size(0, 58),
+      textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+    );
+    final recorded = lib.recorded(n.gender);
+    final total = lib.total;
+    final status = !n.recorded
+        ? 'Uses the voice built into this phone.'
+        : recorded == 0
+            ? 'The ${n.gender.label.toLowerCase()} EggBuddy voice is not recorded yet, '
+                'so the phone voice is used for now.'
+            : recorded >= total && total > 0
+                ? 'Works offline, no internet needed. Voice by ElevenLabs.'
+                : '$recorded of $total lines recorded; the rest use the phone voice '
+                    'for now. Voice by ElevenLabs.';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<bool>(
+          key: const Key('narrator-kind'),
+          style: style,
+          segments: const [
+            ButtonSegment(
+                value: false, icon: Icon(Icons.phone_android_rounded), label: Text('Phone')),
+            ButtonSegment(
+                value: true, icon: Icon(Icons.record_voice_over_rounded), label: Text('EggBuddy')),
+          ],
+          selected: {n.recorded},
+          onSelectionChanged: (s) => notifier.setRecorded(s.first),
+        ),
+        const SizedBox(height: 10),
+        SegmentedButton<NarratorGender>(
+          key: const Key('narrator-gender'),
+          style: style,
+          segments: const [
+            ButtonSegment(
+                value: NarratorGender.female, icon: Icon(Icons.face_3_rounded), label: Text('Female')),
+            ButtonSegment(
+                value: NarratorGender.male, icon: Icon(Icons.face_6_rounded), label: Text('Male')),
+          ],
+          selected: {n.gender},
+          onSelectionChanged: (s) {
+            notifier.setGender(s.first);
+            ref.read(speechProvider.notifier).say(narratorTestLine);
+          },
+        ),
+        const SizedBox(height: 8),
+        Text(status, key: const Key('narrator-status'), style: theme.textTheme.bodyMedium),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const Key('narrator-test'),
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 54)),
+          onPressed: () => ref.read(speechProvider.notifier).say(narratorTestLine),
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: const Text('Test voice', style: TextStyle(fontSize: 17)),
         ),
       ],
     );

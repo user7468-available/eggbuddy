@@ -54,6 +54,7 @@ dependencies:
   path_provider: ^2.1.6
   device_info_plus: ^13.3.0
   package_info_plus: ^10.2.2
+  audioplayers: ^6.8.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -79,6 +80,10 @@ flutter:
     - env/
     # MediaPipe models (pose 33, hands 21 x 2, face 478); see packages/eggbuddy_vision
     - assets/models/
+    # Recorded narrator (ElevenLabs, see tool/record_voice.py)
+    - assets/voice/
+    - assets/voice/female/
+    - assets/voice/male/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -60,8 +60,11 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
   void _read() {
     if (!mounted || _finished) return;
     final r = _round;
+    // Word scramble: the jumbled letters are on screen; reading them out
+    // would give a different sentence every time.
+    final prompt = widget.game == GameId.scramble ? r.prompt.split('\n').first : r.prompt;
     ref.read(speechProvider.notifier).say(
-        '${r.prompt.replaceAll('\n', ' ').replaceAll('…', '...')} '
+        '${prompt.replaceAll('\n', ' ').replaceAll('…', '...')} '
         'Is it ${r.choices.join(', or ')}?');
   }
 
