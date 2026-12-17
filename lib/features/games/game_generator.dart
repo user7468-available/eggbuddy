@@ -45,7 +45,7 @@ class GameGenerator {
       GameId.opposites => _fromBank(GameContent.opposites[d]!, d, n, 'opposite'),
       GameId.sequence => _unique(n, () => _sequence(d, level.clamp(1, levelsPerDifficulty))),
       GameId.scramble => _scramble(d, n),
-      GameId.pairs || GameId.memory || GameId.colours =>
+      GameId.pairs || GameId.memory || GameId.colours || GameId.tapOrder =>
         throw ArgumentError('${game.name} is not a multiple-choice game'),
     };
   }
@@ -362,6 +362,40 @@ class GameGenerator {
     }
     return seq;
   }
+
+  // ---------------------------------------------------------- tap in order
+
+  /// Tiles on the board for one Tap in order level.
+  static int tilesFor(Difficulty d, int level) {
+    const table = {
+      Difficulty.easy: [6, 6, 9, 9, 9],
+      Difficulty.medium: [12, 12, 12, 16, 16],
+      Difficulty.hard: [6, 8, 10, 12, 16],
+    };
+    return table[d]![level.clamp(1, levelsPerDifficulty) - 1];
+  }
+
+  /// Tiles per row: few tiles get bigger tiles.
+  static int tileColumns(int tiles) => tiles <= 6
+      ? 2
+      : tiles <= 12
+          ? 3
+          : 4;
+
+  /// The order to tap: 1, 2, 3… or, on Hard, 1, A, 2, B, 3, C…
+  static List<String> tapOrder(Difficulty d, int tiles) => [
+        for (var i = 0; i < tiles; i++)
+          if (d != Difficulty.hard)
+            '${i + 1}'
+          else if (i.isEven)
+            '${i ~/ 2 + 1}'
+          else
+            String.fromCharCode(65 + i ~/ 2),
+      ];
+
+  /// The same labels, jumbled for the board.
+  List<String> tapBoard(Difficulty d, int level) =>
+      tapOrder(d, tilesFor(d, level))..shuffle(_r);
 
   // ------------------------------------------------------- pairs / memory
 

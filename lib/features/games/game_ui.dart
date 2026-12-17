@@ -15,11 +15,13 @@ import 'game_models.dart';
 import 'game_progress.dart';
 import 'memory_game_screen.dart';
 import 'pairs_game_screen.dart';
+import 'tap_order_game_screen.dart';
 
 const starColor = Color(0xFFFFB300);
 
 extension GameStyle on GameId {
   Color get color => switch (this) {
+        GameId.tapOrder => const Color(0xFF00838F),
         GameId.quiz => EggColors.lavender,
         GameId.pairs => EggColors.teal,
         GameId.oddOneOut => EggColors.rose,
@@ -33,6 +35,7 @@ extension GameStyle on GameId {
       };
 
   IconData get icon => switch (this) {
+        GameId.tapOrder => Icons.format_list_numbered_rounded,
         GameId.quiz => Icons.quiz_rounded,
         GameId.pairs => Icons.grid_view_rounded,
         GameId.oddOneOut => Icons.filter_center_focus_rounded,
@@ -54,6 +57,7 @@ Future<void> openGame(BuildContext context, GameId game, Difficulty d, int level
     GameId.pairs => PairsGameScreen(difficulty: d, level: level),
     GameId.memory => MemoryGameScreen(difficulty: d, level: level),
     GameId.colours => ColoursGameScreen(difficulty: d, level: level),
+    GameId.tapOrder => TapOrderGameScreen(difficulty: d, level: level),
     _ => ChoiceGameScreen(game: game, difficulty: d, level: level),
   };
   final route = MaterialPageRoute<void>(builder: (_) => screen);

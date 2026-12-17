@@ -7,6 +7,7 @@ library;
 const levelsPerDifficulty = 5;
 
 enum GameId {
+  tapOrder('Tap in order', 'Tap the numbers 1, 2, 3… in order.'),
   quiz('Quiz', 'Pick the right answer.'),
   pairs('Match pairs', 'Flip two cards to find a pair.'),
   oddOneOut('Odd one out', 'Find the one that does not belong.'),

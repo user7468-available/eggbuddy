@@ -39,11 +39,16 @@ String describeDifficulty(GameId game, Difficulty d) {
     (GameId.pairs, _) => range(GameGenerator.pairsFor, 'pairs') +
         (d == Difficulty.hard ? ', look-alike cards in one colour' : ''),
     (GameId.memory, _) => range(GameGenerator.memoryWordsFor, 'words to remember'),
+    (GameId.tapOrder, Difficulty.hard) =>
+      'Number, letter, number… ${range(GameGenerator.tilesFor, 'tiles')}',
+    (GameId.tapOrder, _) =>
+      'Numbers 1 to ${GameGenerator.tilesFor(d, 1)}, then up to ${GameGenerator.tilesFor(d, levelsPerDifficulty)}',
     (GameId.colours, _) => '${range(GameGenerator.coloursFor, 'colours to copy')}, '
         '${GameGenerator.colourRounds} rounds',
   };
   return switch (game) {
-    GameId.pairs || GameId.memory || GameId.colours => flavour,
+    GameId.pairs || GameId.memory || GameId.colours || GameId.tapOrder =>
+      flavour,
     _ => '$flavour. $questions.',
   };
 }
