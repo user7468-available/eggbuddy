@@ -153,17 +153,18 @@ void main() {
     expect(find.text('Great job!'), findsOneWidget);
   });
 
-  testWidgets('hard goes 1, A, 2, B…', (tester) async {
+  testWidgets('hard goes 1, A, 2, B… (8 tiles on level 1)', (tester) async {
     await _pump(tester, Difficulty.hard, 1);
     for (final l in ['1', 'A', '2']) {
       await _tapTile(tester, l);
     }
     await _tapTile(tester, '3'); // wrong: B comes before 3
     expect(find.textContaining('Look for B'), findsOneWidget);
-    for (final l in ['B', '3', 'C']) {
+    for (final l in ['B', '3', 'C', '4', 'D']) {
       await _tapTile(tester, l);
     }
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.textContaining('1 wrong tap'), findsOneWidget);
   });
 }
+

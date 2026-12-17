@@ -1,7 +1,8 @@
 /// Core types for the levelled brain games on the Play tab.
 ///
-/// Every game has three difficulties, each with [levelsPerDifficulty] levels.
-/// A level is scored 0-3 stars; 1 star unlocks the next level.
+/// Every game has four difficulties, each with [levelsPerDifficulty] levels.
+/// A level is scored 0-3 stars; 1 star unlocks the next level. Expert opens
+/// once the last Hard level is passed.
 library;
 
 const levelsPerDifficulty = 5;
@@ -34,7 +35,8 @@ enum GameId {
 enum Difficulty {
   easy('Easy'),
   medium('Medium'),
-  hard('Hard');
+  hard('Hard'),
+  expert('Expert');
 
   const Difficulty(this.label);
   final String label;
@@ -42,6 +44,10 @@ enum Difficulty {
   Difficulty? get easier => index == 0 ? null : Difficulty.values[index - 1];
   Difficulty? get harder =>
       index == Difficulty.values.length - 1 ? null : Difficulty.values[index + 1];
+
+  /// Hard and Expert share the "advanced" rules (letters in Tap in order,
+  /// look-alike cards in Match pairs).
+  bool get isAdvanced => index >= Difficulty.hard.index;
 
   static Difficulty? tryParse(String? s) {
     for (final d in Difficulty.values) {

@@ -23,12 +23,13 @@ void main() {
     void checkBank(String name, Map<Difficulty, List<QuizItem>> bank) {
       for (final d in Difficulty.values) {
         final items = bank[d]!;
-        expect(items.length, greaterThanOrEqualTo(GameGenerator.roundsFor(levelsPerDifficulty)),
+        expect(items.length, greaterThanOrEqualTo(GameGenerator.roundsFor(d, levelsPerDifficulty)),
             reason: '$name ${d.name} needs enough items for the longest level');
         expect(items.map((q) => q.question).toSet().length, items.length,
             reason: '$name ${d.name} has a repeated question');
         for (final q in items) {
-          expect(q.wrong.length, greaterThanOrEqualTo(3), reason: q.question);
+          expect(q.wrong.length, greaterThanOrEqualTo(GameGenerator.choicesFor(d) - 1),
+              reason: q.question);
           expect(q.wrong, isNot(contains(q.answer)), reason: q.question);
           expect(q.wrong.toSet().length, q.wrong.length, reason: q.question);
         }
@@ -75,7 +76,7 @@ void main() {
             for (var level = 1; level <= levelsPerDifficulty; level++) {
               final rounds = gen.choiceRounds(game, d, level);
               final where = '${game.name} ${d.name} L$level seed $seed';
-              expect(rounds.length, GameGenerator.roundsFor(level), reason: where);
+              expect(rounds.length, GameGenerator.roundsFor(d, level), reason: where);
               String id(ChoiceRound r) =>
                   game == GameId.oddOneOut ? r.answer : r.prompt;
               expect(rounds.map(id).toSet().length, rounds.length,
@@ -104,16 +105,36 @@ void main() {
       for (final d in Difficulty.values) {
         for (var level = 1; level <= levelsPerDifficulty; level++) {
           for (final r in gen.choiceRounds(GameId.math, d, level)) {
-            final m = RegExp(r'^(\d+) ([+−×]) (\d+) = \?$').firstMatch(r.prompt);
-            if (m == null) {
-              final cost = int.parse(RegExp(r'costs (\d+) baht').firstMatch(r.prompt)!.group(1)!);
+            final p = r.prompt;
+            final two = RegExp(r'^(\d+) ([+×]) (\d+) ([+−]) (\d+) = \?$').firstMatch(p);
+            final one = RegExp(r'^(\d+) ([+−×÷]) (\d+) = \?$').firstMatch(p);
+            final int want;
+            if (two != null) {
+              final a = int.parse(two.group(1)!), b = int.parse(two.group(3)!);
+              final c = int.parse(two.group(5)!);
+              final ab = two.group(2) == '+' ? a + b : a * b;
+              want = two.group(4) == '+' ? ab + c : ab - c;
+            } else if (one != null) {
+              final a = int.parse(one.group(1)!), b = int.parse(one.group(3)!);
+              want = switch (one.group(2)) {
+                '+' => a + b,
+                '−' => a - b,
+                '÷' => a ~/ b,
+                _ => a * b,
+              };
+              if (one.group(2) == '÷') expect(a % b, 0, reason: p);
+            } else if (p.contains('500 baht')) {
+              final costs = RegExp(r'for (\d+) baht').allMatches(p).map((m) => int.parse(m.group(1)!));
+              expect(r.answer, '${500 - costs.reduce((x, y) => x + y)} baht', reason: p);
+              continue;
+            } else {
+              final cost = int.parse(RegExp(r'costs (\d+) baht').firstMatch(p)!.group(1)!);
               expect(r.answer, '${100 - cost} baht');
               continue;
             }
-            final a = int.parse(m.group(1)!), b = int.parse(m.group(3)!);
-            final want = switch (m.group(2)) { '+' => a + b, '−' => a - b, _ => a * b };
-            expect(r.answer, '$want', reason: r.prompt);
-            if (d == Difficulty.easy) expect(want, lessThanOrEqualTo(10));
+            expect(want, greaterThanOrEqualTo(0), reason: p);
+            expect(r.answer, '$want', reason: p);
+            if (d == Difficulty.easy) expect(want, lessThanOrEqualTo(15));
           }
         }
       }

@@ -61,10 +61,10 @@ class _PairsGameScreenState extends ConsumerState<PairsGameScreen> {
     super.initState();
     _deck = (widget.generator ?? GameGenerator()).pairsDeck(widget.difficulty, widget.level);
     final names = _deck.map((c) => c.name).toSet().toList();
-    // Hard: every card the same colour, so you must look at the picture.
+    // Hard and Expert: every card the same colour, so you must look at the picture.
     _colors = {
       for (var i = 0; i < names.length; i++)
-        names[i]: widget.difficulty == Difficulty.hard
+        names[i]: widget.difficulty.isAdvanced
             ? EggColors.teal
             : _palette[i % _palette.length],
     };

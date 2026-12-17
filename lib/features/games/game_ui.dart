@@ -15,6 +15,7 @@ import 'game_models.dart';
 import 'game_progress.dart';
 import 'memory_game_screen.dart';
 import 'pairs_game_screen.dart';
+import 'scramble_type_screen.dart';
 import 'tap_order_game_screen.dart';
 
 const starColor = Color(0xFFFFB300);
@@ -58,6 +59,12 @@ Future<void> openGame(BuildContext context, GameId game, Difficulty d, int level
     GameId.memory => MemoryGameScreen(difficulty: d, level: level),
     GameId.colours => ColoursGameScreen(difficulty: d, level: level),
     GameId.tapOrder => TapOrderGameScreen(difficulty: d, level: level),
+    GameId.scramble
+        when ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(scrambleTypingProvider) =>
+      ScrambleTypeScreen(difficulty: d, level: level),
     _ => ChoiceGameScreen(game: game, difficulty: d, level: level),
   };
   final route = MaterialPageRoute<void>(builder: (_) => screen);
@@ -234,7 +241,9 @@ class GameResultView extends ConsumerWidget {
       news = 'Level ${level + 1} is open now!';
     } else {
       news = difficulty.harder == null
-          ? 'You finished every Hard level. Amazing!'
+          ? 'You finished every Expert level. Amazing!'
+          : difficulty == Difficulty.hard
+          ? 'You finished all Hard levels! Expert is open now.'
           : 'You finished all ${difficulty.label} levels!';
     }
 

@@ -10,7 +10,7 @@ class QuizItem {
   final String question;
   final String answer;
 
-  /// At least 3 wrong answers. Easy uses the first 2.
+  /// At least 3 wrong answers (4 on Expert). Easy uses the first 2.
   final List<String> wrong;
   final String? fact;
 }
@@ -99,6 +99,134 @@ class GameContent {
       QuizItem('What is the capital of Canada?', 'Ottawa', ['Toronto', 'Vancouver', 'Montreal']),
       QuizItem('Who composed "Für Elise"?', 'Beethoven', ['Mozart', 'Bach', 'Chopin']),
     ],
+    Difficulty.expert: [
+      QuizItem('What is the capital of New Zealand?', 'Wellington', [
+        'Auckland',
+        'Christchurch',
+        'Sydney',
+        'Hamilton',
+      ]),
+      QuizItem('Which planet has the most moons we know of?', 'Saturn', [
+        'Jupiter',
+        'Mars',
+        'Neptune',
+        'Uranus',
+      ]),
+      QuizItem('Who painted "The Starry Night"?', 'Vincent van Gogh', [
+        'Claude Monet',
+        'Pablo Picasso',
+        'Salvador Dalí',
+        'Rembrandt',
+      ]),
+      QuizItem('What is the longest river in the world?', 'Nile', [
+        'Amazon',
+        'Mekong',
+        'Yangtze',
+        'Mississippi',
+      ]),
+      QuizItem('How many hearts does an octopus have?', '3', [
+        '1',
+        '2',
+        '4',
+        '8',
+      ]),
+      QuizItem('What is the chemical symbol for iron?', 'Fe', [
+        'Ir',
+        'In',
+        'Fr',
+        'Io',
+      ]),
+      QuizItem('In which country are the pyramids of Giza?', 'Egypt', [
+        'Mexico',
+        'Peru',
+        'Jordan',
+        'Sudan',
+      ]),
+      QuizItem('Which is the largest desert in Africa?', 'Sahara', [
+        'Kalahari',
+        'Gobi',
+        'Namib',
+        'Atacama',
+      ]),
+      QuizItem('Who wrote "Pride and Prejudice"?', 'Jane Austen', [
+        'Charlotte Brontë',
+        'Charles Dickens',
+        'Virginia Woolf',
+        'George Eliot',
+      ]),
+      QuizItem('How many keys does a standard piano have?', '88', [
+        '76',
+        '92',
+        '64',
+        '100',
+      ]),
+      QuizItem('What is the capital of Vietnam?', 'Hanoi', [
+        'Ho Chi Minh City',
+        'Da Nang',
+        'Hue',
+        'Vientiane',
+      ]),
+      QuizItem(
+        'Which blood type can be given to almost anyone?',
+        'O negative',
+        ['AB positive', 'A positive', 'B negative', 'AB negative'],
+      ),
+      QuizItem('In which year did the Second World War end?', '1945', [
+        '1944',
+        '1939',
+        '1950',
+        '1918',
+      ]),
+      QuizItem('What is the tallest mountain in the world?', 'Mount Everest', [
+        'K2',
+        'Kilimanjaro',
+        'Mont Blanc',
+        'Mount Fuji',
+      ]),
+      QuizItem('Which organ cleans the blood in the body?', 'Kidneys', [
+        'Lungs',
+        'Heart',
+        'Stomach',
+        'Brain',
+      ]),
+      QuizItem('Who invented the telephone?', 'Alexander Graham Bell', [
+        'Thomas Edison',
+        'Nikola Tesla',
+        'Guglielmo Marconi',
+        'Samuel Morse',
+      ]),
+      QuizItem('What is 15% of 200?', '30', ['15', '20', '35', '45']),
+      QuizItem('Which river flows through Bangkok?', 'Chao Phraya', [
+        'Mekong',
+        'Ping',
+        'Nan',
+        'Mae Klong',
+      ]),
+      QuizItem('How many players are on a volleyball team on court?', '6', [
+        '5',
+        '7',
+        '9',
+        '11',
+      ]),
+      QuizItem('Which country has the most people?', 'India', [
+        'China',
+        'USA',
+        'Indonesia',
+        'Brazil',
+      ]),
+      QuizItem('What is the freezing point of water in Celsius?', '0', [
+        '32',
+        '-10',
+        '10',
+        '4',
+      ]),
+      QuizItem('Who was the first woman to win a Nobel Prize?', 'Marie Curie', [
+        'Florence Nightingale',
+        'Rosalind Franklin',
+        'Ada Lovelace',
+        'Mother Teresa',
+      ]),
+    ],
   };
 
   /// "Finish the saying": start of the saying, the ending, wrong endings.
@@ -147,6 +275,81 @@ class GameContent {
       QuizItem('Strike while the iron is …', 'hot', ['cold', 'new', 'wet']),
       QuizItem('The grass is always greener on the other …', 'side', ['hill', 'field', 'day']),
     ],
+    Difficulty.expert: [
+      QuizItem('Let sleeping dogs …', 'lie', ['bark', 'eat', 'run', 'dream']),
+      QuizItem('Don\'t bite the hand that …', 'feeds you', [
+        'helps you',
+        'holds you',
+        'pays you',
+        'knows you',
+      ]),
+      QuizItem('Every dog has its …', 'day', [
+        'bone',
+        'home',
+        'name',
+        'friend',
+      ]),
+      QuizItem('Good things come to those who …', 'wait', [
+        'work',
+        'ask',
+        'smile',
+        'sleep',
+      ]),
+      QuizItem('Honesty is the best …', 'policy', [
+        'friend',
+        'medicine',
+        'answer',
+        'gift',
+      ]),
+      QuizItem('The squeaky wheel gets the …', 'grease', [
+        'oil',
+        'money',
+        'water',
+        'help',
+      ]),
+      QuizItem('Don\'t look a gift horse in the …', 'mouth', [
+        'eye',
+        'face',
+        'tail',
+        'stable',
+      ]),
+      QuizItem('Make hay while the sun …', 'shines', [
+        'sets',
+        'rises',
+        'sleeps',
+        'burns',
+      ]),
+      QuizItem('When the cat\'s away, the mice will …', 'play', [
+        'eat',
+        'hide',
+        'sleep',
+        'sing',
+      ]),
+      QuizItem('A watched pot never …', 'boils', [
+        'cools',
+        'breaks',
+        'spills',
+        'fills',
+      ]),
+      QuizItem('There\'s no such thing as a free …', 'lunch', [
+        'ride',
+        'gift',
+        'meal',
+        'ticket',
+      ]),
+      QuizItem('Barking dogs seldom …', 'bite', [
+        'sleep',
+        'eat',
+        'run',
+        'stop',
+      ]),
+      QuizItem('One man\'s trash is another man\'s …', 'treasure', [
+        'problem',
+        'dinner',
+        'gift',
+        'trash',
+      ]),
+    ],
   };
 
   /// Opposites: the word, its opposite, wrong choices (never synonyms of
@@ -194,21 +397,109 @@ class GameContent {
       QuizItem('guilty', 'innocent', ['sorry', 'ashamed', 'wrong']),
       QuizItem('include', 'exclude', ['contain', 'add', 'invite']),
     ],
+    Difficulty.expert: [
+      QuizItem('generous', 'stingy', ['kind', 'wealthy', 'giving', 'humble']),
+      QuizItem('optimistic', 'pessimistic', [
+        'hopeful',
+        'cheerful',
+        'realistic',
+        'nervous',
+      ]),
+      QuizItem('transparent', 'opaque', ['clear', 'shiny', 'thin', 'bright']),
+      QuizItem('humble', 'arrogant', ['modest', 'shy', 'gentle', 'quiet']),
+      QuizItem('abundant', 'scarce', ['plenty', 'rich', 'large', 'common']),
+      QuizItem('vertical', 'horizontal', [
+        'upright',
+        'straight',
+        'tall',
+        'steep',
+      ]),
+      QuizItem('maximum', 'minimum', [
+        'largest',
+        'total',
+        'highest',
+        'average',
+      ]),
+      QuizItem('external', 'internal', [
+        'outside',
+        'surface',
+        'foreign',
+        'extra',
+      ]),
+      QuizItem('ascend', 'descend', ['climb', 'rise', 'lift', 'mount']),
+      QuizItem('praise', 'criticise', ['admire', 'thank', 'reward', 'cheer']),
+      QuizItem('voluntary', 'compulsory', [
+        'willing',
+        'free',
+        'helpful',
+        'optional',
+      ]),
+      QuizItem('fertile', 'barren', ['rich', 'green', 'fruitful', 'wet']),
+      QuizItem('genuine', 'fake', ['real', 'honest', 'true', 'original']),
+    ],
   };
 
   /// Words for Word scramble, by difficulty (longer words are harder).
   static const scrambleWords = <Difficulty, List<String>>{
     Difficulty.easy: [
-      'BIRD', 'CAKE', 'FISH', 'LAMP', 'RAIN', 'MILK', 'SHIP', 'TREE',
-      'MOON', 'STAR', 'DOOR', 'SHOE', 'RICE', 'FROG', 'BELL', 'KITE',
+      'BIRD',
+      'CAKE',
+      'FISH',
+      'LAMP',
+      'MILK',
+      'TREE',
+      'MOON',
+      'STAR',
+      'APPLE',
+      'BREAD',
+      'CHAIR',
+      'HORSE',
+      'LEMON',
+      'MOUSE',
+      'PIANO',
+      'RIVER',
     ],
     Difficulty.medium: [
-      'APPLE', 'BREAD', 'CHAIR', 'HORSE', 'LEMON', 'MOUSE', 'PIANO', 'RIVER',
-      'TABLE', 'TIGER', 'GARDEN', 'PILLOW', 'RABBIT', 'FLOWER', 'BASKET', 'KETTLE',
+      'GARDEN',
+      'PILLOW',
+      'RABBIT',
+      'FLOWER',
+      'BASKET',
+      'KETTLE',
+      'CANDLE',
+      'WINDOW',
+      'BUTTON',
+      'MIRROR',
+      'ORANGE',
+      'PENCIL',
+      'TOMATO',
+      'CARROT',
+      'BRIDGE',
+      'FOREST',
     ],
     Difficulty.hard: [
       'BLANKET', 'CHICKEN', 'DOLPHIN', 'KITCHEN', 'LANTERN', 'MORNING', 'PUMPKIN', 'RAINBOW',
       'SANDWICH', 'ELEPHANT', 'UMBRELLA', 'MOUNTAIN', 'HOSPITAL', 'BIRTHDAY', 'NOTEBOOK', 'PANCAKE',
+    ],
+    Difficulty.expert: [
+      'BUTTERFLY',
+      'CROCODILE',
+      'TELEPHONE',
+      'CHOCOLATE',
+      'PINEAPPLE',
+      'NEWSPAPER',
+      'VEGETABLE',
+      'BREAKFAST',
+      'SUNFLOWER',
+      'GRANDMOTHER',
+      'MOTORCYCLE',
+      'STRAWBERRY',
+      'WATERMELON',
+      'TELEVISION',
+      'AEROPLANE',
+      'CHRISTMAS',
+      'DICTIONARY',
+      'ADVENTURE',
     ],
   };
 
@@ -252,7 +543,7 @@ class GameContent {
         ['Rain', 'Snow', 'Wind', 'Sunshine', 'Fog', 'Thunder']),
   };
 
-  /// Group pairs that are easy to mix up (used on Hard).
+  /// Group pairs that are easy to mix up (Hard and Expert, sometimes Medium).
   static const closeGroups = <List<String>>[
     ['fruit', 'vegetable'],
     ['farm', 'wild'],

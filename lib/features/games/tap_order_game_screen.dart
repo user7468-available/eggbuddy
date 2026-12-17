@@ -52,6 +52,9 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
   int _wrongHere = 0;
   int? _flash;
   Timer? _flashTimer;
+
+  /// Expert jumbles the tiles once, half way through.
+  bool _moved = false;
   bool _done = false;
   int _stars = 0;
   GameSuggestion? _suggestion;
@@ -96,6 +99,14 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
       });
       if (_next == _order.length) {
         _finish();
+      } else if (widget.difficulty == Difficulty.expert &&
+          !_moved &&
+          _next == _order.length ~/ 2) {
+        setState(() {
+          _moved = true;
+          _board.shuffle();
+        });
+        _say('The tiles moved! Now find ${_order[_next]}.');
       } else {
         _say(_order[_next]);
       }
@@ -168,7 +179,7 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
     final dark = theme.brightness == Brightness.dark;
     final target = _order[_next];
     final cols = GameGenerator.tileColumns(_board.length);
-    final hard = widget.difficulty == Difficulty.hard;
+    final hard = widget.difficulty.isAdvanced;
     final message = _flash != null || _wrongHere > 0
         ? (_wrongHere >= _hintAfter
             ? 'Look for $target (it is glowing)'
@@ -181,7 +192,13 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
       game: game,
       difficulty: widget.difficulty,
       level: widget.level,
-      subtitle: hard ? 'Number, letter: 1, A, 2, B, 3…' : 'Tap 1, 2, 3… in order',
+      subtitle: widget.difficulty == Difficulty.expert
+          ? (_moved
+                ? 'The tiles moved! Keep going.'
+                : '1, A, 2, B… tiles move half way!')
+          : hard
+          ? 'Number, letter: 1, A, 2, B, 3…'
+          : 'Tap 1, 2, 3… in order',
       mood: _wrongHere > 0 ? EggMood.surprised : EggMood.happy,
       children: [
         Semantics(

@@ -47,6 +47,12 @@ class GameProgress {
   bool isUnlocked(GameId g, Difficulty d, int level) =>
       level <= 1 || starsFor(g, d, level - 1) >= 1;
 
+  /// Easy, Medium and Hard are always open; Expert opens once the last
+  /// Hard level has at least 1 star.
+  bool isDifficultyUnlocked(GameId g, Difficulty d) =>
+      d != Difficulty.expert ||
+      starsFor(g, Difficulty.hard, levelsPerDifficulty) >= 1;
+
   /// The level to play next: the first level not yet passed (0 stars),
   /// or the last level once all are passed.
   int currentLevel(GameId g, Difficulty d) {
@@ -64,7 +70,10 @@ class GameProgress {
     return t;
   }
 
-  Difficulty difficultyFor(GameId g) => lastDifficulty[g.name] ?? Difficulty.easy;
+  Difficulty difficultyFor(GameId g) {
+    final d = lastDifficulty[g.name] ?? Difficulty.easy;
+    return isDifficultyUnlocked(g, d) ? d : Difficulty.hard;
+  }
 
   /// Records a finished level and returns the new progress plus what to
   /// suggest. Best stars are kept; streaks reset when a suggestion is made
@@ -89,7 +98,10 @@ class GameProgress {
     } else if (newStars == 3) {
       perfect[tk] = (perfect[tk] ?? 0) + 1;
       fail[tk] = 0;
-      if (perfect[tk]! >= 3 && d.harder != null) {
+      final harder = d.harder;
+      if (perfect[tk]! >= 3 &&
+          harder != null &&
+          GameProgress(stars: s).isDifficultyUnlocked(g, harder)) {
         suggestion = GameSuggestion.tryHarder;
         perfect[tk] = 0;
       }

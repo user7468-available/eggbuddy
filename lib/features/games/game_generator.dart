@@ -11,32 +11,46 @@ class GameGenerator {
   GameGenerator({Random? random}) : _r = random ?? Random();
   final Random _r;
 
-  /// Number of questions in a multiple-choice level: 5, 6, 7, 8, 9.
-  static int roundsFor(int level) => 4 + level.clamp(1, levelsPerDifficulty);
+  /// Number of questions in a multiple-choice level: 6 to 10, Expert 8 to 12.
+  static int roundsFor(Difficulty d, int level) =>
+      5 +
+      level.clamp(1, levelsPerDifficulty) +
+      (d == Difficulty.expert ? 2 : 0);
 
-  /// Number of answer buttons: 3 on Easy, 4 otherwise.
-  static int choicesFor(Difficulty d) => d == Difficulty.easy ? 3 : 4;
+  /// Number of answer buttons: 3 on Easy, 4 on Medium and Hard, 5 on Expert.
+  static int choicesFor(Difficulty d) => switch (d) {
+    Difficulty.easy => 3,
+    Difficulty.medium || Difficulty.hard => 4,
+    Difficulty.expert => 5,
+  };
 
-  static int pairsFor(Difficulty d, int level) {
-    const table = {
-      Difficulty.easy: [3, 4, 4, 5, 6],
-      Difficulty.medium: [6, 6, 7, 8, 8],
-      Difficulty.hard: [8, 8, 9, 10, 10],
-    };
-    return table[d]![level.clamp(1, levelsPerDifficulty) - 1];
-  }
+  static int _pick(Map<Difficulty, List<int>> table, Difficulty d, int level) =>
+      table[d]![level.clamp(1, levelsPerDifficulty) - 1];
 
-  static int memoryWordsFor(Difficulty d, int level) {
-    const table = {
-      Difficulty.easy: [3, 3, 4, 4, 4],
-      Difficulty.medium: [5, 5, 5, 6, 6],
-      Difficulty.hard: [6, 6, 7, 7, 7],
-    };
-    return table[d]![level.clamp(1, levelsPerDifficulty) - 1];
-  }
+  static int pairsFor(Difficulty d, int level) => _pick(
+    const {
+      Difficulty.easy: [4, 4, 5, 5, 6],
+      Difficulty.medium: [6, 7, 7, 8, 8],
+      Difficulty.hard: [8, 9, 9, 10, 10],
+      Difficulty.expert: [10, 11, 11, 12, 12],
+    },
+    d,
+    level,
+  );
+
+  static int memoryWordsFor(Difficulty d, int level) => _pick(
+    const {
+      Difficulty.easy: [3, 4, 4, 4, 5],
+      Difficulty.medium: [5, 6, 6, 6, 7],
+      Difficulty.hard: [7, 7, 8, 8, 8],
+      Difficulty.expert: [9, 10, 11, 11, 12],
+    },
+    d,
+    level,
+  );
 
   List<ChoiceRound> choiceRounds(GameId game, Difficulty d, int level) {
-    final n = roundsFor(level);
+    final n = roundsFor(d, level);
     return switch (game) {
       GameId.quiz => _fromBank(GameContent.quiz[d]!, d, n, 'quiz'),
       GameId.saying => _fromBank(GameContent.sayings[d]!, d, n, 'saying'),
@@ -80,9 +94,15 @@ class GameGenerator {
   ChoiceRound _oddOneOut(Difficulty d) {
     final keys = GameContent.groups.keys.toList();
     late String mainKey, oddKey;
-    if (d == Difficulty.hard) {
-      final pair = List.of(GameContent.closeGroups[_r.nextInt(GameContent.closeGroups.length)])
-        ..shuffle(_r);
+    final close = switch (d) {
+      Difficulty.easy => false,
+      Difficulty.medium => _r.nextBool(),
+      Difficulty.hard || Difficulty.expert => true,
+    };
+    if (close) {
+      final pair = List.of(
+        GameContent.closeGroups[_r.nextInt(GameContent.closeGroups.length)],
+      )..shuffle(_r);
       mainKey = pair[0];
       oddKey = pair[1];
     } else {
@@ -93,7 +113,7 @@ class GameGenerator {
     }
     final main = GameContent.groups[mainKey]!;
     final odd = GameContent.groups[oddKey]!;
-    final sameCount = d == Difficulty.easy ? 2 : 3;
+    final sameCount = choicesFor(d) - 1;
     final same = (List.of(main.items)..shuffle(_r)).take(sameCount).toList();
     final oddWord = odd.items[_r.nextInt(odd.items.length)];
     return ChoiceRound(
@@ -128,21 +148,30 @@ class GameGenerator {
   ChoiceRound _mathRound(Difficulty d, int lv) {
     switch (d) {
       case Difficulty.easy:
-        final max = const [5, 8, 10, 10, 10][lv - 1];
-        final minus = lv >= 3 && _r.nextBool();
+        final max = const [8, 10, 10, 12, 15][lv - 1];
+        final minus = lv >= 2 && _r.nextBool();
         return minus ? _sub(max, d) : _add(max, d);
       case Difficulty.medium:
-        final max = const [20, 30, 40, 50, 50][lv - 1];
-        final pick = _r.nextInt(lv >= 3 ? 3 : 2);
-        if (pick == 2) return _times(const [2, 5, 10], 10, d);
+        final max = const [30, 40, 50, 60, 80][lv - 1];
+        final pick = _r.nextInt(lv >= 2 ? 3 : 2);
+        if (pick == 2) return _times(const [2, 3, 4, 5, 10], 10, d);
         return pick == 0 ? _add(max, d) : _sub(max, d);
       case Difficulty.hard:
-        final kinds = lv == 1 ? 2 : (lv == 2 ? 3 : 4);
+        final kinds = lv == 1 ? 3 : (lv == 2 ? 4 : 5);
         return switch (_r.nextInt(kinds)) {
-          0 => _add(100, d),
-          1 => _sub(100, d),
-          2 => _times(const [2, 3, 4, 5, 6, 7, 8, 9, 10], 10, d),
-          _ => _change(d),
+          0 => _add(200, d),
+          1 => _sub(200, d),
+          2 => _times(const [3, 4, 6, 7, 8, 9, 11, 12], 12, d),
+          3 => _change(d),
+          _ => _divide(const [2, 3, 4, 5, 6, 7, 8, 9], d),
+        };
+      case Difficulty.expert:
+        final kinds = lv <= 2 ? 3 : 4;
+        return switch (_r.nextInt(kinds)) {
+          0 => _twoStep(d),
+          1 => _divide(const [6, 7, 8, 9, 11, 12], d),
+          2 => _bigChange(d),
+          _ => _times(const [11, 12, 13, 15, 25], 9, d),
         };
     }
   }
@@ -165,6 +194,41 @@ class GameGenerator {
     final a = tables[_r.nextInt(tables.length)];
     final b = 1 + _r.nextInt(upTo);
     return _numberRound('$a × $b = ?', a * b, d, spread: a);
+  }
+
+  /// a ÷ b with a whole-number answer.
+  ChoiceRound _divide(List<int> by, Difficulty d) {
+    final b = by[_r.nextInt(by.length)];
+    final answer = 2 + _r.nextInt(11);
+    return _numberRound('${answer * b} ÷ $b = ?', answer, d, spread: 2);
+  }
+
+  /// a + b − c, or a × b + c.
+  ChoiceRound _twoStep(Difficulty d) {
+    if (_r.nextBool()) {
+      final a = 10 + _r.nextInt(60);
+      final b = 5 + _r.nextInt(40);
+      final c = 2 + _r.nextInt(a + b - 2);
+      return _numberRound('$a + $b − $c = ?', a + b - c, d, spread: 10);
+    }
+    final a = 2 + _r.nextInt(8);
+    final b = 2 + _r.nextInt(8);
+    final c = 1 + _r.nextInt(20);
+    return _numberRound('$a × $b + $c = ?', a * b + c, d, spread: a);
+  }
+
+  /// Two items paid with a 500 baht note.
+  ChoiceRound _bigChange(Difficulty d) {
+    final one = 5 * (4 + _r.nextInt(30)); // 20 .. 165
+    final two = 5 * (4 + _r.nextInt(30));
+    return _numberRound(
+      'You buy rice for $one baht and fruit for $two baht.\n'
+      'You pay with a 500 baht note.\nHow much change do you get?',
+      500 - one - two,
+      d,
+      spread: 10,
+      unit: ' baht',
+    );
   }
 
   /// Paying with a 100 baht note.
@@ -210,9 +274,37 @@ class GameGenerator {
   ChoiceRound _sequence(Difficulty d, int lv) {
     // Which pattern kinds each difficulty uses; higher levels add more.
     final kinds = switch (d) {
-      Difficulty.easy => ['up1', 'up2', 'day', if (lv >= 3) 'down1', if (lv >= 4) 'up10'],
-      Difficulty.medium => ['up3', 'up5', 'month', 'double', if (lv >= 3) 'down2', if (lv >= 4) 'skipday'],
-      Difficulty.hard => ['grow', 'triple', 'alternate', 'monthback', if (lv >= 3) 'down7', if (lv >= 4) 'squares'],
+      Difficulty.easy => [
+        'up1',
+        'up2',
+        'day',
+        if (lv >= 2) 'down1',
+        if (lv >= 3) 'up10',
+      ],
+      Difficulty.medium => [
+        'up3',
+        'up5',
+        'month',
+        'double',
+        if (lv >= 2) 'down2',
+        if (lv >= 3) 'skipday',
+      ],
+      Difficulty.hard => [
+        'grow',
+        'triple',
+        'alternate',
+        'monthback',
+        if (lv >= 2) 'down7',
+        if (lv >= 3) 'squares',
+      ],
+      Difficulty.expert => [
+        'fib',
+        'addDouble',
+        'squares',
+        'down9',
+        if (lv >= 2) 'skipmonth',
+        if (lv >= 3) 'cubes',
+      ],
     };
     final kind = kinds[_r.nextInt(kinds.length)];
     const shown = 4;
@@ -270,6 +362,33 @@ class GameGenerator {
       case 'squares':
         final a = 1 + _r.nextInt(4);
         return numbers([for (var i = 0; i <= shown; i++) (a + i) * (a + i)], 3);
+      case 'fib':
+        // Each number is the two before it added together.
+        var a = 1 + _r.nextInt(3), b = a + 1 + _r.nextInt(3);
+        final seq = <int>[];
+        for (var i = 0; i <= shown; i++) {
+          seq.add(a);
+          (a, b) = (b, a + b);
+        }
+        return numbers(seq, 3);
+      case 'addDouble':
+        // +2, ×2, +2, ×2 ...
+        var v = 1 + _r.nextInt(4);
+        final seq = <int>[];
+        for (var i = 0; i <= shown; i++) {
+          seq.add(v);
+          v = i.isEven ? v + 2 : v * 2;
+        }
+        return numbers(seq, 4);
+      case 'down9':
+        return numbers(step(60 + _r.nextInt(40), -9), 9);
+      case 'cubes':
+        final a = 1 + _r.nextInt(2);
+        return numbers([
+          for (var i = 0; i <= shown; i++) (a + i) * (a + i) * (a + i),
+        ], 10);
+      case 'skipmonth':
+        return _names(GameContent.months, -2, _r.nextInt(12), d, 'month');
       case 'day':
         return _names(GameContent.weekdays, 1, 1 + _r.nextInt(4), d, 'day');
       case 'skipday':
@@ -313,16 +432,43 @@ class GameGenerator {
     return [
       for (final word in pool.take(n))
         ChoiceRound(
-          prompt: 'Which word is hidden here?\n${_mix(word).split('').join(' ')}',
-          choices: [
-            word,
-            ...(List.of(pool)..remove(word)..shuffle(_r)).take(choicesFor(d) - 1),
-          ]..shuffle(_r),
+          prompt:
+              'Which word is hidden here?\n${scrambled(word).split('').join(' ')}',
+          choices: [word, ...scrambleDistractors(word, d)]..shuffle(_r),
           answer: word,
           explain: 'The letters spell $word.',
         ),
     ];
   }
+
+  /// Wrong choices for Word scramble. From Medium up they look alike: the
+  /// closest length first, then the same first letter, so counting letters
+  /// is not enough.
+  List<String> scrambleDistractors(String word, Difficulty d) {
+    final need = choicesFor(d) - 1;
+    final all =
+        {for (final l in GameContent.scrambleWords.values) ...l}.toList()
+          ..remove(word)
+          ..shuffle(_r);
+    if (d == Difficulty.easy) {
+      final same =
+          GameContent.scrambleWords[d]!.where((w) => w != word).toList()
+            ..shuffle(_r);
+      return same.take(need).toList();
+    }
+    int score(String w) =>
+        (w.length - word.length).abs() * 2 + (w[0] == word[0] ? 0 : 1);
+    all.sort((a, b) => score(a).compareTo(score(b)));
+    return all.take(need).toList();
+  }
+
+  /// Words for one level of Word scramble, typing version.
+  List<String> scrambleWords(Difficulty d, int level) => (List.of(
+    GameContent.scrambleWords[d]!,
+  )..shuffle(_r)).take(roundsFor(d, level)).toList();
+
+  /// The letters of [word] jumbled, never in the right order.
+  String scrambled(String word) => _mix(word);
 
   /// Shuffles the letters so the word is never shown as it is.
   String _mix(String word) {
@@ -338,14 +484,16 @@ class GameGenerator {
   // ------------------------------------------------------ colour sequence
 
   /// Colours to copy in one round of Colour sequence.
-  static int coloursFor(Difficulty d, int level) {
-    const table = {
-      Difficulty.easy: [2, 3, 3, 4, 4],
-      Difficulty.medium: [4, 4, 5, 5, 6],
-      Difficulty.hard: [5, 6, 6, 7, 8],
-    };
-    return table[d]![level.clamp(1, levelsPerDifficulty) - 1];
-  }
+  static int coloursFor(Difficulty d, int level) => _pick(
+    const {
+      Difficulty.easy: [3, 3, 4, 4, 5],
+      Difficulty.medium: [4, 5, 5, 6, 6],
+      Difficulty.hard: [6, 6, 7, 7, 8],
+      Difficulty.expert: [8, 8, 9, 9, 10],
+    },
+    d,
+    level,
+  );
 
   /// Rounds per Colour sequence level (5, so 3 right = 1 star, 4 = 2, 5 = 3).
   static const colourRounds = 5;
@@ -366,14 +514,16 @@ class GameGenerator {
   // ---------------------------------------------------------- tap in order
 
   /// Tiles on the board for one Tap in order level.
-  static int tilesFor(Difficulty d, int level) {
-    const table = {
-      Difficulty.easy: [6, 6, 9, 9, 9],
-      Difficulty.medium: [12, 12, 12, 16, 16],
-      Difficulty.hard: [6, 8, 10, 12, 16],
-    };
-    return table[d]![level.clamp(1, levelsPerDifficulty) - 1];
-  }
+  static int tilesFor(Difficulty d, int level) => _pick(
+    const {
+      Difficulty.easy: [6, 9, 9, 9, 12],
+      Difficulty.medium: [12, 12, 16, 16, 16],
+      Difficulty.hard: [8, 10, 12, 14, 16],
+      Difficulty.expert: [16, 16, 20, 20, 20],
+    },
+    d,
+    level,
+  );
 
   /// Tiles per row: few tiles get bigger tiles.
   static int tileColumns(int tiles) => tiles <= 6
@@ -382,16 +532,16 @@ class GameGenerator {
           ? 3
           : 4;
 
-  /// The order to tap: 1, 2, 3… or, on Hard, 1, A, 2, B, 3, C…
+  /// The order to tap: 1, 2, 3… or, on Hard and Expert, 1, A, 2, B, 3, C…
   static List<String> tapOrder(Difficulty d, int tiles) => [
-        for (var i = 0; i < tiles; i++)
-          if (d != Difficulty.hard)
-            '${i + 1}'
-          else if (i.isEven)
-            '${i ~/ 2 + 1}'
-          else
-            String.fromCharCode(65 + i ~/ 2),
-      ];
+    for (var i = 0; i < tiles; i++)
+      if (!d.isAdvanced)
+        '${i + 1}'
+      else if (i.isEven)
+        '${i ~/ 2 + 1}'
+      else
+        String.fromCharCode(65 + i ~/ 2),
+  ];
 
   /// The same labels, jumbled for the board.
   List<String> tapBoard(Difficulty d, int level) =>
@@ -400,13 +550,13 @@ class GameGenerator {
   // ------------------------------------------------------- pairs / memory
 
   /// Cards for Match pairs (each appears twice, shuffled).
-  /// Hard picks look-alike cards from one or two groups.
+  /// Hard and Expert pick look-alike cards from as few groups as possible.
   List<PairCard> pairsDeck(Difficulty d, int level) {
     final count = pairsFor(d, level);
     final groups = GameContent.pairGroups.values.toList()..shuffle(_r);
     final List<PairCard> pool;
-    if (d == Difficulty.hard) {
-      pool = [...groups[0], ...groups[1]];
+    if (d.isAdvanced) {
+      pool = [for (final g in groups.take(count <= 16 ? 2 : 3)) ...g];
     } else {
       pool = [for (final g in groups) ...g];
     }

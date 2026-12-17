@@ -52,10 +52,11 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
 
   /// Slower on Easy so it is easy to follow.
   Duration get _beat => switch (widget.difficulty) {
-        Difficulty.easy => const Duration(milliseconds: 1000),
-        Difficulty.medium => const Duration(milliseconds: 850),
-        Difficulty.hard => const Duration(milliseconds: 700),
-      };
+    Difficulty.easy => const Duration(milliseconds: 950),
+    Difficulty.medium => const Duration(milliseconds: 800),
+    Difficulty.hard => const Duration(milliseconds: 650),
+    Difficulty.expert => const Duration(milliseconds: 550),
+  };
 
   @override
   void initState() {
