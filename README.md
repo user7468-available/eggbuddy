@@ -56,6 +56,7 @@ lib/
 firmware/
   esp32_robot/   ESP32 DevKit V1: BLE, 360° servo, TTP223 touch
   esp32_cam/     ESP32-CAM: MJPEG stream over Wi-Fi
+brain-gym/       ยิมสมอง: webcam brain + body game (plain web page, see below)
 ```
 
 ## Run it
@@ -68,6 +69,25 @@ flutter test
 
 Optional AI activities: copy `env/.env.example` to `env/.env` and add a free Gemini key
 (testing only — never commit it; the web build never uses it).
+
+## ยิมสมอง (Brain Gym Cam)
+
+A webcam game for people aged 60+: four short games that mix thinking with movement
+(finger math, fist–palm switch to a drum, floating market memory, "แม่ค้าบอกว่า").
+MediaPipe runs in the browser; video never leaves the device and is never saved.
+Progress is kept in the browser only. Add `?debug` to the address to see what the camera detects.
+
+```bash
+cd brain-gym
+npm ci
+npm run vendor   # copies MediaPipe and downloads the two models (~30 MB)
+npm test         # game logic
+npx http-server -p 8080 -c-1   # then open http://localhost:8080
+npm run e2e      # full session in headless Chromium (fake camera)
+```
+
+The camera only works on `localhost` or `https`. On every push to main it is published at
+`/brain-gym/` on the GitHub Pages site.
 
 ## Docs
 

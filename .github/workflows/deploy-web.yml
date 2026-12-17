@@ -2,6 +2,8 @@ name: Deploy web preview to GitHub Pages
 
 # Builds the Flutter web version and publishes it to
 # https://<user>.github.io/<repo>/ on every push to main.
+# The Brain Gym web game (brain-gym/) is published next to it at
+# https://<user>.github.io/<repo>/brain-gym/.
 # One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
 
 on:
@@ -30,6 +32,17 @@ jobs:
           flutter-version: 3.50.1
           cache: true
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test Brain Gym and fetch its MediaPipe files
+        working-directory: brain-gym
+        run: |
+          npm ci
+          npm test
+          npm run vendor
+
       - run: flutter pub get
 
       - run: flutter test
@@ -42,6 +55,12 @@ jobs:
       # The web preview never uses an API key; make sure no env file ships.
       - name: Strip local env files
         run: rm -rf build/web/assets/env
+
+      - name: Add Brain Gym to the site
+        run: |
+          mkdir -p build/web/brain-gym
+          cp -r brain-gym/index.html brain-gym/styles.css brain-gym/js \
+            brain-gym/vendor brain-gym/models build/web/brain-gym/
 
       - uses: actions/upload-pages-artifact@v3
         with:
