@@ -6,8 +6,14 @@ name: Record narrator voice (ElevenLabs)
 #
 # One-time setup: repo Settings -> Secrets and variables -> Actions ->
 # New repository secret, name ELEVENLABS_API_KEY.
+#
+# Start it from the Actions tab (once this file is on main), or by
+# changing tool/voice_record_request.txt on any branch and pushing.
 
 on:
+  push:
+    paths:
+      - tool/voice_record_request.txt
   workflow_dispatch:
     inputs:
       max_chars:
@@ -40,8 +46,8 @@ jobs:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           FEMALE_VOICE: ${{ inputs.female_voice }}
           MALE_VOICE: ${{ inputs.male_voice }}
-          MAX_CHARS: ${{ inputs.max_chars }}
-          VOICES: ${{ inputs.voices }}
+          MAX_CHARS: ${{ inputs.max_chars || '9000' }}
+          VOICES: ${{ inputs.voices || 'female,male' }}
         run: python3 tool/record_voice.py --max-chars "$MAX_CHARS" --voices "$VOICES"
 
       - name: Commit the clips
@@ -53,5 +59,6 @@ jobs:
             echo "Nothing new recorded."
           else
             git commit -m "Narrator voice: record more lines"
+            git pull --rebase
             git push
           fi

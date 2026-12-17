@@ -1,0 +1,3 @@
+Change this file and push to record more EggBuddy narrator lines
+(see .github/workflows/record-voice.yml).
+Request: 2026-12-17 first recording
