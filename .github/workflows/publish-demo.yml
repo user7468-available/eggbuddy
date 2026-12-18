@@ -1,0 +1,82 @@
+name: Publish demo (pre-release)
+
+# Publishes a test build as a GitHub *pre-release*, e.g. "EggBuddy Demo".
+# The app's update check ignores pre-releases, so nobody is asked to update.
+# It reuses the APK and IPA from finished "Build Android app" and
+# "Build iOS app" runs, so the files are exactly the ones that were built.
+#
+# To publish: put the tag, the two run IDs and the title in
+# tool/demo_release.txt (and the notes in tool/demo_release_notes.md) on a
+# work branch and push. A tag that already exists is never replaced.
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - tool/demo_release.txt
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish-demo
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the request
+        id: req
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          get() { grep -E "^$1=" tool/demo_release.txt | head -1 | cut -d= -f2- | tr -d '\r'; }
+          tag="$(get TAG)"; android="$(get ANDROID_RUN)"; ios="$(get IOS_RUN)"; title="$(get TITLE)"
+          case "$tag" in v*|'') echo "TAG must be set and must not start with v (v* tags publish real releases)"; exit 1;; esac
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$tag already exists: pick a new TAG"; exit 1
+          fi
+          sha_a="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$android" --jq 'select(.conclusion=="success") | .head_sha')"
+          sha_i="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ios" --jq 'select(.conclusion=="success") | .head_sha')"
+          test -n "$sha_a" && test -n "$sha_i" || { echo "Both build runs must have finished successfully"; exit 1; }
+          test "$sha_a" = "$sha_i" || { echo "The two runs built different commits ($sha_a / $sha_i)"; exit 1; }
+          {
+            echo "tag=$tag"; echo "android=$android"; echo "ios=$ios"; echo "sha=$sha_a"
+            echo "title=${title:-EggBuddy Demo}"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: EggBuddy-android-test
+          run-id: ${{ steps.req.outputs.android }}
+          github-token: ${{ github.token }}
+          path: dl/android
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: EggBuddy-ios
+          run-id: ${{ steps.req.outputs.ios }}
+          github-token: ${{ github.token }}
+          path: dl/ios
+
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.req.outputs.tag }}
+          SHA: ${{ steps.req.outputs.sha }}
+          TITLE: ${{ steps.req.outputs.title }}
+        run: |
+          mkdir dist
+          cp dl/android/EggBuddy-android-test.apk dist/EggBuddy-demo-android.apk
+          cp dl/ios/EggBuddy.ipa dist/EggBuddy-demo.ipa
+          ls -lh dist
+          { cat tool/demo_release_notes.md; echo; echo "Built from commit $SHA."; } > notes.md
+          gh release create "$TAG" dist/* \
+            --prerelease \
+            --target "$SHA" \
+            --title "$TITLE" \
+            --notes-file notes.md
