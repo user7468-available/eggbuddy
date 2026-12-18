@@ -1,0 +1,49 @@
+name: Record narrator voice samples (Google)
+
+# Records a few narrator lines in English and Thai with Google Cloud
+# Text-to-Speech (two female and two male voices per language) and commits
+# them to tool/voice_samples/google/ on the branch it runs on, so the
+# voices can be heard before the whole app is recorded.
+#
+# One-time setup: repo Settings -> Secrets and variables -> Actions ->
+# New repository secret, name GOOGLE_TTS_API_KEY (a Google Cloud API key
+# limited to the Cloud Text-to-Speech API).
+#
+# Start it by changing tool/google_voice_request.txt and pushing, or from
+# the Actions tab once this file is on main.
+
+on:
+  push:
+    paths:
+      - tool/google_voice_request.txt
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: record-voice-google-${{ github.ref }}
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Record samples
+        env:
+          GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+        run: python3 tool/record_voice_google.py --sample
+
+      - name: Commit the samples
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add tool/voice_samples/google
+          if git diff --cached --quiet; then
+            echo "Nothing new recorded."
+          else
+            git commit -m "Narrator voice: Google samples"
+            git pull --rebase
+            git push
+          fi
