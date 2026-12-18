@@ -8,8 +8,10 @@ import 'package:flutter/services.dart';
 /// `tool/record_voice.py` and shipped inside the app, so it works offline
 /// and needs no API key).
 ///
-/// Speech is cut into short parts (sentences, list items, "or …" choices)
-/// and each part is one clip. A sentence is spoken with the recorded voice
+/// Speech is cut into whole sentences, and only where a word changes
+/// (the choices after "Is it", a list after a colon, the answer after "The
+/// answer is") into smaller parts, so the voice keeps its natural flow.
+/// Each part is one clip. A sentence is spoken with the recorded voice
 /// only when every part of it has a clip; otherwise the phone voice reads
 /// the whole sentence, so voices are never mixed inside one sentence.
 enum NarratorGender {
@@ -32,9 +34,17 @@ List<String> voiceParts(String text) {
   final parts = <String>[];
   // Sentences end at . ! ? (optionally followed by a closing quote).
   for (final sentence in clean.split(RegExp(r'(?<=[.!?]["”]?)\s+'))) {
-    // "Remember these words: A, B, C" and "Is it X, or Y, or Z?"
-    for (final head in sentence.split(RegExp(r'(?<=:)\s+'))) {
-      for (final p in head.split(RegExp(r',\s+'))) {
+    // "Remember these words: A, B, C" and "Finish the saying: "…""
+    final heads = sentence.split(RegExp(r'(?<=:)\s+'));
+    for (var i = 0; i < heads.length; i++) {
+      final head = heads[i].trim();
+      if (head.isEmpty) continue;
+      // Lists are cut at each comma: after a colon (unless it is a quote)
+      // and the choices in "Is it X, or Y, or Z?". Any other sentence is
+      // kept whole, commas and all.
+      final isList = (i > 0 && !head.startsWith('"') && !head.startsWith('“')) ||
+          head.startsWith('Is it ');
+      for (final p in isList ? head.split(RegExp(r',\s+')) : [head]) {
         if (p.trim().isNotEmpty) parts.addAll(_splitLead(p.trim()));
       }
     }

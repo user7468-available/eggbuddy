@@ -1443,4 +1443,12 @@ const stringsTh = <String, String>{
       '{type} · มั่นใจ {percent}%',
   '{word} is {one}. The others are {many}.':
       '{word}เป็น{one} อย่างอื่นเป็น{many}',
+  'Slow':
+      'ช้า',
+  'Normal':
+      'ปกติ',
+  'Tip: for a more natural phone voice, open iPhone Settings > Accessibility > Spoken Content > Voices and download an "Enhanced" voice.':
+      'เคล็ดลับ: อยากให้เสียงโทรศัพท์ฟังเป็นธรรมชาติขึ้น ไปที่ การตั้งค่า iPhone > การช่วยการเข้าถึง > เนื้อหาที่พูด > เสียง แล้วดาวน์โหลดเสียงแบบ "คุณภาพสูง" (Enhanced)',
+  'Tip: for a more natural phone voice, open phone Settings > Text-to-speech and install the high-quality voice for your language.':
+      'เคล็ดลับ: อยากให้เสียงโทรศัพท์ฟังเป็นธรรมชาติขึ้น ไปที่ การตั้งค่าโทรศัพท์ > การอ่านออกเสียงข้อความ (Text-to-speech) แล้วติดตั้งเสียงคุณภาพสูงของภาษาที่ใช้',
 };

@@ -12,20 +12,28 @@ import 'voice_clips.dart';
 /// Which narrator reads things aloud.
 @immutable
 class NarratorSettings {
-  const NarratorSettings({this.recorded = true, this.gender = NarratorGender.female});
+  const NarratorSettings(
+      {this.recorded = true, this.gender = NarratorGender.female, this.slow = false});
 
   /// true: the recorded EggBuddy voice (ElevenLabs) where a clip exists.
   /// false: always the phone's own voice.
   final bool recorded;
   final NarratorGender gender;
 
-  NarratorSettings copyWith({bool? recorded, NarratorGender? gender}) =>
-      NarratorSettings(recorded: recorded ?? this.recorded, gender: gender ?? this.gender);
+  /// Phone voice speaks a little slower than normal.
+  final bool slow;
+
+  NarratorSettings copyWith({bool? recorded, NarratorGender? gender, bool? slow}) =>
+      NarratorSettings(
+          recorded: recorded ?? this.recorded,
+          gender: gender ?? this.gender,
+          slow: slow ?? this.slow);
 }
 
 class NarratorController extends Notifier<NarratorSettings> {
   static const _kRecorded = 'narrator_recorded';
   static const _kGender = 'narrator_gender';
+  static const _kSlow = 'narrator_slow';
 
   @override
   NarratorSettings build() {
@@ -36,12 +44,18 @@ class NarratorController extends Notifier<NarratorSettings> {
         (g) => g.name == p.getString(_kGender),
         orElse: () => NarratorGender.female,
       ),
+      slow: p.getBool(_kSlow) ?? false,
     );
   }
 
   Future<void> setRecorded(bool v) async {
     state = state.copyWith(recorded: v);
     await ref.read(sharedPreferencesProvider).setBool(_kRecorded, v);
+  }
+
+  Future<void> setSlow(bool v) async {
+    state = state.copyWith(slow: v);
+    await ref.read(sharedPreferencesProvider).setBool(_kSlow, v);
   }
 
   Future<void> setGender(NarratorGender g) async {
@@ -64,12 +78,41 @@ String narratorTestText() => tr('Hello! I am your EggBuddy narrator.');
 
 /// Phone voice names that are known to be male or female, for phones that
 /// do not say. Android Google voices use short codes; iOS uses names.
-const _maleHints = ['iom', 'iol', 'tpd', 'daniel', 'alex', 'fred', 'aaron', 'arthur', 'gordon', 'rishi', 'oliver'];
+const _maleHints = ['iom', 'iol', 'tpd', 'daniel', 'alex', 'aaron', 'arthur', 'gordon', 'rishi', 'oliver'];
 const _femaleHints = ['sfg', 'tpf', 'tpc', 'iob', 'iog', 'samantha', 'karen', 'moira', 'tessa', 'martha', 'serena', 'nicky'];
 
-/// Picks an English phone voice of [gender] from flutter_tts's voice list.
+/// Old and novelty iPhone voices (Fred, Zarvox, Bells, the "Eloquence"
+/// voices…) sound like robots, so they are never picked.
+const _roboticIds = ['speech.synthesis', 'eloquence'];
+const _roboticNames = [
+  'albert', 'bad news', 'bahh', 'bells', 'boing', 'bubbles', 'cellos', 'fred', 'good news',
+  'jester', 'junior', 'kathy', 'organ', 'ralph', 'superstar', 'trinoids', 'whisper', 'wobble',
+  'zarvox', 'eddy', 'flo', 'grandma', 'grandpa', 'reed', 'rocko', 'sandy', 'shelley',
+];
+
+/// How natural a phone voice sounds, from what the phone reports
+/// (iPhone: premium / enhanced / default; Android: very high … very low).
+int _quality(Map v) => switch ('${v['quality'] ?? ''}'.toLowerCase()) {
+      'premium' || 'very high' => 4,
+      'enhanced' || 'high' => 3,
+      'normal' => 2,
+      'low' || 'very low' => 0,
+      _ => 1,
+    };
+
+/// The phone voice to read with, and whether it is the narrator's gender.
+@immutable
+class PhoneVoicePick {
+  const PhoneVoicePick(this.voice, {required this.genderMatch});
+  final Map<String, String> voice;
+  final bool genderMatch;
+}
+
+/// Picks the most natural phone voice for [lang] from flutter_tts's voice
+/// list: the narrator's [gender] if the phone has one, then the best
+/// quality, then voices that work without internet.
 @visibleForTesting
-Map<String, String>? pickPhoneVoice(List<dynamic> voices, NarratorGender gender,
+PhoneVoicePick? pickPhoneVoice(List<dynamic> voices, NarratorGender gender,
     [AppLanguage lang = AppLanguage.en]) {
   String? sexOf(Map v) {
     final g = '${v['gender'] ?? ''}'.toLowerCase();
@@ -85,21 +128,36 @@ Map<String, String>? pickPhoneVoice(List<dynamic> voices, NarratorGender gender,
 
   Map? best;
   var bestScore = -1;
+  var bestMatch = false;
   for (final v in voices) {
     if (v is! Map) continue;
     final locale = '${v['locale'] ?? ''}'.toLowerCase().replaceAll('_', '-');
     if (!locale.startsWith(lang.code)) continue;
-    if (sexOf(v) != gender.name) continue;
-    final score = (locale == lang.ttsLocale.toLowerCase() ? 2 : 0) +
-        ('${v['name']}'.toLowerCase().contains('network') ? 0 : 1);
+    final id = '${v['identifier'] ?? ''}'.toLowerCase();
+    final name = '${v['name'] ?? ''}'.toLowerCase();
+    if (_roboticIds.any(id.contains) || _roboticNames.contains(name)) continue;
+    final match = sexOf(v) == gender.name;
+    final local = '${v['network_required']}' != '1' && !name.contains('network');
+    final score = (match ? 100 : 0) +
+        _quality(v) * 10 +
+        (local ? 15 : 0) +
+        (locale == lang.ttsLocale.toLowerCase() ? 2 : 0);
     if (score > bestScore) {
       best = v;
       bestScore = score;
+      bestMatch = match;
     }
   }
   if (best == null) return null;
-  return {'name': '${best['name']}', 'locale': '${best['locale']}'};
+  return PhoneVoicePick({
+    'name': '${best['name']}',
+    'locale': '${best['locale']}',
+    if (best['identifier'] != null) 'identifier': '${best['identifier']}',
+  }, genderMatch: bestMatch);
 }
+
+/// Phone speaking speed: normal, or a little slower.
+double phoneSpeechRate({required bool slow}) => slow ? 0.42 : 0.5;
 
 /// Reads questions and exercise feedback aloud for users who find small
 /// text hard to read. Uses the recorded EggBuddy voice when the line has
@@ -111,6 +169,7 @@ class Speech extends Notifier<bool> {
   bool _ready = false;
   NarratorGender? _phoneGender;
   AppLanguage? _phoneLang;
+  bool? _phoneSlow;
   DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Bumped on every new line or stop, so an old clip queue gives up.
@@ -138,17 +197,26 @@ class Speech extends Notifier<bool> {
     if (_ready) return;
     _ready = true;
     try {
-      await _tts.setSpeechRate(0.42); // slower for clarity
-      await _tts.setPitch(1.05);
+      await _tts.setPitch(1.0);
     } catch (e) {
       debugPrint('TTS init: $e');
     }
   }
 
-  /// Matches the phone voice to the chosen narrator, as far as the phone
-  /// allows. Without a male phone voice, a lower pitch is used instead.
-  Future<void> _matchPhoneVoice(NarratorGender g) async {
+  /// Matches the phone voice to the chosen narrator, language and speed, as
+  /// far as the phone allows. Without a male phone voice, a slightly lower
+  /// pitch is used instead.
+  Future<void> _matchPhoneVoice(NarratorSettings n) async {
     final lang = appLanguage;
+    if (_phoneSlow != n.slow) {
+      _phoneSlow = n.slow;
+      try {
+        await _tts.setSpeechRate(phoneSpeechRate(slow: n.slow));
+      } catch (e) {
+        debugPrint('TTS rate: $e');
+      }
+    }
+    final g = n.gender;
     if (_phoneGender == g && _phoneLang == lang) return;
     _phoneGender = g;
     _phoneLang = lang;
@@ -156,8 +224,9 @@ class Speech extends Notifier<bool> {
       await _tts.setLanguage(lang.ttsLocale);
       final voices = await _tts.getVoices;
       final pick = voices is List ? pickPhoneVoice(voices, g, lang) : null;
-      if (pick != null) await _tts.setVoice(pick);
-      await _tts.setPitch(g == NarratorGender.male && pick == null ? 0.8 : 1.05);
+      if (pick != null) await _tts.setVoice(pick.voice);
+      final lower = g == NarratorGender.male && !(pick?.genderMatch ?? false);
+      await _tts.setPitch(lower ? 0.9 : 1.0);
     } catch (e) {
       debugPrint('TTS voice: $e');
     }
@@ -190,7 +259,7 @@ class Speech extends Notifier<bool> {
     }
 
     await _init();
-    await _matchPhoneVoice(narrator.gender);
+    await _matchPhoneVoice(narrator);
     try {
       if (interrupt) await _stopSound();
       if (turn != _turn) return;

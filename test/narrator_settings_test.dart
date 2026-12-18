@@ -25,7 +25,7 @@ Future<ProviderContainer> _pump(WidgetTester tester, VoiceLibrary lib) async {
   ]);
   addTearDown(container.dispose);
   await container.read(voiceLibraryProvider.future);
-  tester.view.physicalSize = const Size(420, 1000);
+  tester.view.physicalSize = const Size(420, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(UncontrolledProviderScope(
@@ -56,6 +56,13 @@ void main() {
     expect(c.read(narratorProvider).recorded, isFalse);
     expect(c.read(sharedPreferencesProvider).getBool('narrator_recorded'), isFalse);
     expect(find.textContaining('built into this phone'), findsOneWidget);
+
+    // Normal speed by default; Slow is saved.
+    expect(c.read(narratorProvider).slow, isFalse);
+    await tester.tap(find.text('Slow'));
+    await tester.pump();
+    expect(c.read(narratorProvider).slow, isTrue);
+    expect(c.read(sharedPreferencesProvider).getBool('narrator_slow'), isTrue);
   });
 
   testWidgets('shows how much is recorded and credits ElevenLabs', (tester) async {

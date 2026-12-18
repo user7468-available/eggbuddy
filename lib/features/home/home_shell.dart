@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -257,6 +258,15 @@ class PageScaffold extends StatelessWidget {
   }
 }
 
+/// How to get a more natural phone voice, for the phone in hand.
+String? phoneVoiceTip() => switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => tr(
+          'Tip: for a more natural phone voice, open iPhone Settings > Accessibility > Spoken Content > Voices and download an "Enhanced" voice.'),
+      TargetPlatform.android => tr(
+          'Tip: for a more natural phone voice, open phone Settings > Text-to-speech and install the high-quality voice for your language.'),
+      _ => null,
+    };
+
 /// Phone voice or the recorded EggBuddy voice, female or male.
 class NarratorSettingsPanel extends ConsumerWidget {
   const NarratorSettingsPanel({super.key});
@@ -322,8 +332,31 @@ class NarratorSettingsPanel extends ConsumerWidget {
             ref.read(speechProvider.notifier).say(narratorTestText(), sample: true);
           },
         ),
+        const SizedBox(height: 10),
+        SegmentedButton<bool>(
+          key: const Key('narrator-speed'),
+          style: style,
+          segments: [
+            ButtonSegment(
+                value: true, icon: const Icon(Icons.slow_motion_video_rounded), label: Text(tr('Slow'))),
+            ButtonSegment(
+                value: false, icon: const Icon(Icons.play_circle_rounded), label: Text(tr('Normal'))),
+          ],
+          selected: {n.slow},
+          onSelectionChanged: (s) {
+            notifier.setSlow(s.first);
+            ref.read(speechProvider.notifier).say(narratorTestText(), sample: true);
+          },
+        ),
         const SizedBox(height: 8),
         Text(status, key: const Key('narrator-status'), style: theme.textTheme.bodyMedium),
+        if (phoneVoiceTip() case final tip?) ...[
+          const SizedBox(height: 4),
+          Text(tip,
+              key: const Key('narrator-tip'),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        ],
         const SizedBox(height: 8),
         OutlinedButton.icon(
           key: const Key('narrator-test'),

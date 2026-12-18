@@ -9,6 +9,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:egg_buddy/core/i18n.dart';
 import 'package:egg_buddy/core/speech.dart';
 import 'package:egg_buddy/core/voice_clips.dart';
 import 'package:egg_buddy/features/activities/offline_bank.dart';
@@ -144,20 +145,36 @@ List<String> utterances() {
 }
 
 /// Unique parts, first use wins (keeps the priority order).
+/// A short choice like "Duck?" is recorded flat, so it fits after
+/// "Is it", "or" and "The answer is" alike.
+String _recordedText(String p) =>
+    p.split(' ').length <= 3 ? p.replaceAll(RegExp(r'\?$'), '') : p;
+
 List<Map<String, String>> buildLines() {
   final seen = <String>{};
   final lines = <Map<String, String>>[];
   for (final u in utterances()) {
     for (final p in voiceParts(u)) {
       final id = voiceId(p);
-      // A short choice like "Duck?" is recorded flat, so it fits after
-      // "Is it", "or" and "The answer is" alike.
-      final text = p.split(' ').length <= 3 ? p.replaceAll(RegExp(r'\?$'), '') : p;
+      final text = _recordedText(p);
       if (seen.add(id)) lines.add({'id': id, 'text': text});
     }
   }
   return lines;
 }
+
+/// A few typical things the narrator says, for tool/record_voice.py's
+/// sample mode: each is recorded part by part and joined, exactly as the
+/// app plays it, so the voice can be judged before recording everything.
+const sampleUtterances = [
+  narratorTestLine,
+  'Perfect! Three stars!',
+  'Which animal says "moo"? Is it Cow, or Cat, or Duck?',
+  'Not quite. The answer is Cow.',
+  'Sit tall, feet flat on the floor. Breathe in slowly… and out.',
+];
+
+const _samplesFile = 'tool/voice_sample_lines.json';
 
 String encode(List<Map<String, String>> lines) =>
     '${const JsonEncoder.withIndent('  ').convert(lines)}\n';
@@ -179,6 +196,11 @@ void main() {
         ['Which animal says "moo"?', 'Is it', 'Cow', 'or', 'Cat', 'or', 'Duck?']);
     expect(voiceParts('Look for 12. It is glowing.'), ['Look for', '12.', 'It is glowing.']);
     expect(voiceParts('Tap two cards to turn them over.'), ['Tap two cards to turn them over.']);
+    // Other sentences stay whole, commas and all, so they sound natural.
+    expect(voiceParts('Good try! Let\'s have another go, shall we?'),
+        ['Good try!', 'Let\'s have another go, shall we?']);
+    expect(voiceParts('Sit tall, breathe in slowly, and smile.'),
+        ['Sit tall, breathe in slowly, and smile.']);
     expect(voiceParts('Remember these words: Apple, Bread'),
         ['Remember these words:', 'Apple', 'Bread']);
     expect(voiceParts('Finish the saying: "Better late than …" Is it never, or early?'),
@@ -198,15 +220,66 @@ void main() {
     expect(VoiceLibrary.parse('{"female":["a"],"total":3}').recorded(NarratorGender.female), 1);
   });
 
-  test('phone voice is picked by gender', () {
+  test('phone voice: gender first, then the most natural, never a robot voice', () {
     final voices = [
-      {'name': 'en-us-x-sfg-local', 'locale': 'en-US'},
-      {'name': 'en-us-x-iom-local', 'locale': 'en-US'},
+      {'name': 'en-us-x-sfg-local', 'locale': 'en-US', 'quality': 'normal'},
+      {'name': 'en-us-x-iom-local', 'locale': 'en-US', 'quality': 'high'},
       {'name': 'Thai', 'locale': 'th-TH', 'gender': 'male'},
     ];
-    expect(pickPhoneVoice(voices, NarratorGender.female)!['name'], 'en-us-x-sfg-local');
-    expect(pickPhoneVoice(voices, NarratorGender.male)!['name'], 'en-us-x-iom-local');
+    expect(pickPhoneVoice(voices, NarratorGender.female)!.voice['name'], 'en-us-x-sfg-local');
+    expect(pickPhoneVoice(voices, NarratorGender.male)!.voice['name'], 'en-us-x-iom-local');
     expect(pickPhoneVoice([voices[2]], NarratorGender.male), isNull);
+    expect(pickPhoneVoice([voices[2]], NarratorGender.male, AppLanguage.th)!.genderMatch, isTrue);
+
+    // iPhone: the enhanced Samantha beats the compact one; Fred, Zarvox and
+    // the Eloquence voices are never used, even for a male narrator.
+    final ios = [
+      {'name': 'Samantha', 'locale': 'en-US', 'gender': 'female', 'quality': 'default',
+        'identifier': 'com.apple.voice.compact.en-US.Samantha'},
+      {'name': 'Samantha', 'locale': 'en-US', 'gender': 'female', 'quality': 'enhanced',
+        'identifier': 'com.apple.voice.enhanced.en-US.Samantha'},
+      {'name': 'Fred', 'locale': 'en-US', 'gender': 'male', 'quality': 'default',
+        'identifier': 'com.apple.speech.synthesis.voice.Fred'},
+      {'name': 'Zarvox', 'locale': 'en-US', 'gender': 'male', 'quality': 'default',
+        'identifier': 'com.apple.speech.synthesis.voice.Zarvox'},
+      {'name': 'Reed', 'locale': 'en-US', 'gender': 'male', 'quality': 'default',
+        'identifier': 'com.apple.eloquence.en-US.Reed'},
+    ];
+    final f = pickPhoneVoice(ios, NarratorGender.female)!;
+    expect(f.voice['identifier'], 'com.apple.voice.enhanced.en-US.Samantha');
+    final m = pickPhoneVoice(ios, NarratorGender.male)!;
+    expect(m.voice['name'], 'Samantha');
+    expect(m.genderMatch, isFalse); // so the pitch is lowered a little instead
+
+    // Android: a local voice is preferred over one that needs internet.
+    final android = [
+      {'name': 'en-us-x-iol-network', 'locale': 'en-US', 'quality': 'very high', 'network_required': '1'},
+      {'name': 'en-us-x-iol-local', 'locale': 'en-US', 'quality': 'high', 'network_required': '0'},
+    ];
+    expect(pickPhoneVoice(android, NarratorGender.male)!.voice['name'], 'en-us-x-iol-local');
+  });
+
+  test('phone voice speaks at normal speed unless Slow is chosen', () {
+    expect(phoneSpeechRate(slow: false), 0.5);
+    expect(phoneSpeechRate(slow: true), lessThan(0.5));
+  });
+
+  test('tool/voice_sample_lines.json is up to date', () {
+    // The text of each part exactly as the full recording has it.
+    final byId = {for (final l in buildLines()) l['id']: l['text']};
+    for (final u in sampleUtterances) {
+      for (final p in voiceParts(u)) {
+        expect(byId, contains(voiceId(p)), reason: '"$p" is not in the spoken lines');
+      }
+    }
+    final want = '${const JsonEncoder.withIndent('  ').convert([
+          for (final u in sampleUtterances)
+            {'text': u, 'parts': [for (final p in voiceParts(u)) {'id': voiceId(p), 'text': byId[voiceId(p)]}]},
+        ])}\n';
+    final f = File(_samplesFile);
+    if (Platform.environment['UPDATE_VOICE_LINES'] == '1') f.writeAsStringSync(want);
+    expect(f.readAsStringSync(), want,
+        reason: 'Run: UPDATE_VOICE_LINES=1 flutter test test/voice_lines_test.dart');
   });
 
   test('tool/voice_lines.json is up to date', () {

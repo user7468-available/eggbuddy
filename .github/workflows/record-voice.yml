@@ -9,6 +9,9 @@ name: Record narrator voice (ElevenLabs)
 #
 # Start it from the Actions tab (once this file is on main), or by
 # changing tool/voice_record_request.txt on any branch and pushing.
+# A "Mode: sample" line in that file records only the few sample lines
+# into tool/voice_samples/ (to hear the voice first); "Mode: full" records
+# the app's lines.
 
 on:
   push:
@@ -16,6 +19,9 @@ on:
       - tool/voice_record_request.txt
   workflow_dispatch:
     inputs:
+      mode:
+        description: sample (a few lines to listen to) or full
+        default: full
       max_chars:
         description: Most characters to record in this run
         default: '9000'
@@ -48,13 +54,23 @@ jobs:
           MALE_VOICE: ${{ inputs.male_voice }}
           MAX_CHARS: ${{ inputs.max_chars || '9000' }}
           VOICES: ${{ inputs.voices || 'female,male' }}
-        run: python3 tool/record_voice.py --max-chars "$MAX_CHARS" --voices "$VOICES"
+          MODE: ${{ inputs.mode }}
+        run: |
+          if [ -z "$MODE" ]; then
+            MODE="$(grep -i '^Mode:' tool/voice_record_request.txt | head -1 | cut -d: -f2 | tr -d ' \r' | tr 'A-Z' 'a-z')"
+          fi
+          echo "Mode: ${MODE:-full}"
+          if [ "$MODE" = sample ]; then
+            python3 tool/record_voice.py --sample --voices "$VOICES"
+          else
+            python3 tool/record_voice.py --max-chars "$MAX_CHARS" --voices "$VOICES"
+          fi
 
       - name: Commit the clips
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
-          git add assets/voice
+          git add assets/voice tool/voice_samples 2>/dev/null || git add assets/voice
           if git diff --cached --quiet; then
             echo "Nothing new recorded."
           else

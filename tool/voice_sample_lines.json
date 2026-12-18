@@ -1,0 +1,95 @@
+[
+  {
+    "text": "Hello! I am your EggBuddy narrator.",
+    "parts": [
+      {
+        "id": "aaf4c61ddcc5",
+        "text": "Hello!"
+      },
+      {
+        "id": "ee21cf1aedc8",
+        "text": "I am your EggBuddy narrator."
+      }
+    ]
+  },
+  {
+    "text": "Perfect! Three stars!",
+    "parts": [
+      {
+        "id": "c73c99fd6024",
+        "text": "Perfect!"
+      },
+      {
+        "id": "6d2bfea3bf97",
+        "text": "Three stars!"
+      }
+    ]
+  },
+  {
+    "text": "Which animal says \"moo\"? Is it Cow, or Cat, or Duck?",
+    "parts": [
+      {
+        "id": "3a772d1f3325",
+        "text": "Which animal says \"moo\"?"
+      },
+      {
+        "id": "02b52b38de95",
+        "text": "Is it"
+      },
+      {
+        "id": "8bbddb4a0374",
+        "text": "Cow"
+      },
+      {
+        "id": "1758356db217",
+        "text": "or"
+      },
+      {
+        "id": "9d989e8d27dc",
+        "text": "Cat"
+      },
+      {
+        "id": "1758356db217",
+        "text": "or"
+      },
+      {
+        "id": "5ece240085b9",
+        "text": "Duck"
+      }
+    ]
+  },
+  {
+    "text": "Not quite. The answer is Cow.",
+    "parts": [
+      {
+        "id": "be7fbc07f27a",
+        "text": "Not quite."
+      },
+      {
+        "id": "de590e75a5e6",
+        "text": "The answer is"
+      },
+      {
+        "id": "8bbddb4a0374",
+        "text": "Cow"
+      }
+    ]
+  },
+  {
+    "text": "Sit tall, feet flat on the floor. Breathe in slowly… and out.",
+    "parts": [
+      {
+        "id": "aff3c4f07f25",
+        "text": "Sit tall, feet flat on the floor."
+      },
+      {
+        "id": "838a7cb86b70",
+        "text": "Breathe in slowly..."
+      },
+      {
+        "id": "6539c427714c",
+        "text": "and out."
+      }
+    ]
+  }
+]
