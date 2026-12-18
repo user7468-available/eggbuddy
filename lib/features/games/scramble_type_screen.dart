@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/speech.dart';
 import '../../core/widgets/egg_mascot.dart';
 import '../../data/providers.dart';
+import 'game_content.dart';
 import 'game_generator.dart';
 import 'game_models.dart';
 import 'game_progress.dart';
@@ -58,7 +60,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
   static const _tries = 2;
 
   late final List<String> _words;
-  late final List<String> _jumbles;
+  late final List<List<String>> _jumbles;
   final _text = TextEditingController();
   final _focus = FocusNode();
   late final Speech _speech;
@@ -74,6 +76,9 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
   GameSuggestion? _suggestion;
 
   String get _word => _words[_index];
+
+  /// The word as tiles (letters, or Thai letters with their marks).
+  List<String> get _tiles => letterUnits(_word);
 
   @override
   void initState() {
@@ -96,17 +101,20 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
 
   void _read() {
     if (!mounted || _finished) return;
-    _speech.say('Type the word hidden in these ${_word.length} letters.');
+    _speech.say(tr('Type the word hidden in these {n} letters.', {'n': _tiles.length}));
   }
 
-  String get _typed =>
-      _text.text.toUpperCase().replaceAll(RegExp(r'[^A-Z]'), '');
+  String get _typed => appLanguage == AppLanguage.en
+      ? _text.text.toUpperCase().replaceAll(RegExp(r'[^A-Z]'), '')
+      : _text.text.replaceAll(RegExp(r'[\s\p{P}]', unicode: true), '');
+
+  List<String> get _typedTiles => letterUnits(_typed);
 
   /// Which jumbled tiles are used by what is typed so far.
   List<bool> get _used {
     final jumble = _jumbles[_index];
     final used = List<bool>.filled(jumble.length, false);
-    for (final ch in _typed.split('')) {
+    for (final ch in _typedTiles) {
       for (var i = 0; i < jumble.length; i++) {
         if (!used[i] && jumble[i] == ch) {
           used[i] = true;
@@ -125,29 +133,29 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
   }
 
   void _tapTile(int i) {
-    final full = _typed.length >= _word.length;
+    final full = _typedTiles.length >= _tiles.length;
     if (_state != _WordState.typing || _used[i] || full) return;
     _setText(_typed + _jumbles[_index][i]);
   }
 
   void _backspace() {
     if (_state != _WordState.typing || _typed.isEmpty) return;
-    _setText(_typed.substring(0, _typed.length - 1));
+    _setText((_typedTiles..removeLast()).join());
   }
 
   /// Keeps the right start of the word and adds the next right letter.
   void _hint() {
     if (_state != _WordState.typing) return;
+    final typed = _typedTiles;
+    final word = _tiles;
     var keep = 0;
-    while (keep < _typed.length &&
-        keep < _word.length &&
-        _typed[keep] == _word[keep]) {
+    while (keep < typed.length && keep < word.length && typed[keep] == word[keep]) {
       keep++;
     }
-    if (keep >= _word.length) return;
+    if (keep >= word.length) return;
     setState(() => _hinted = true);
-    _setText(_word.substring(0, keep + 1));
-    _speech.say('The next letter is ${_word[keep]}.');
+    _setText(word.take(keep + 1).join());
+    _speech.say(tr('The next letter is {letter}.', {'letter': word[keep]}));
   }
 
   void _check() {
@@ -158,7 +166,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
         _state = _WordState.right;
         _points += pts;
       });
-      _speech.say('Correct! The word is $_word.');
+      _speech.say(tr('Correct! The word is {word}.', {'word': _word}));
       return;
     }
     HapticFeedback.mediumImpact();
@@ -169,8 +177,8 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
     });
     _speech.say(
       _state == _WordState.shown
-          ? 'Not quite. The word was $_word.'
-          : 'Not quite. Try again.',
+          ? tr('Not quite. The word was {word}.', {'word': _word})
+          : tr('Not quite. Try again.'),
     );
   }
 
@@ -215,7 +223,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
         game: game,
         difficulty: widget.difficulty,
         level: widget.level,
-        subtitle: 'All done!',
+        subtitle: tr('All done!'),
         mood: _stars >= 1 ? EggMood.happy : EggMood.neutral,
         children: [
           GameResultView(
@@ -223,9 +231,11 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
             difficulty: widget.difficulty,
             level: widget.level,
             stars: _stars,
-            summary:
-                '${whole ? _points.toInt() : _points} of ${_words.length} words'
-                '${whole ? '' : '\n(hints count as half)'}',
+            summary: tr('{n} of {total} words', {
+                  'n': whole ? _points.toInt() : _points,
+                  'total': _words.length,
+                }) +
+                (whole ? '' : '\n${tr('(hints count as half)')}'),
             suggestion: _suggestion,
           ),
         ],
@@ -234,7 +244,8 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
 
     final jumble = _jumbles[_index];
     final used = _used;
-    final typed = _typed;
+    final typed = _typedTiles;
+    final word = _tiles;
     final done = _state != _WordState.typing;
     final isLast = _index + 1 == _words.length;
     final tile = min(
@@ -246,7 +257,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
       game: game,
       difficulty: widget.difficulty,
       level: widget.level,
-      subtitle: 'Word ${_index + 1} of ${_words.length} · type it',
+      subtitle: tr('Word {n} of {total} · type it', {'n': _index + 1, 'total': _words.length}),
       mood: _state == _WordState.right
           ? EggMood.happy
           : (_wrong > 0 ? EggMood.surprised : EggMood.neutral),
@@ -257,7 +268,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
               key: const Key('type-hint'),
               onPressed: done ? null : _hint,
               icon: const Icon(Icons.lightbulb_rounded),
-              label: const Text('Hint'),
+              label: Text(tr('Hint')),
             ),
           ),
           const SizedBox(width: 12),
@@ -274,7 +285,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
                     icon: Icon(
                       isLast ? Icons.star_rounded : Icons.arrow_forward_rounded,
                     ),
-                    label: Text(isLast ? 'See my stars' : 'Next'),
+                    label: Text(isLast ? tr('See my stars') : tr('Next')),
                   )
                 : FilledButton.icon(
                     key: const Key('type-check'),
@@ -284,7 +295,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
                     ),
                     onPressed: typed.isEmpty ? null : _check,
                     icon: const Icon(Icons.check_rounded),
-                    label: const Text('Check'),
+                    label: Text(tr('Check')),
                   ),
           ),
         ],
@@ -301,7 +312,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
         ),
         const SizedBox(height: 18),
         Text(
-          'Which word is hidden here?',
+          tr('Which word is hidden here?'),
           textAlign: TextAlign.center,
           style: theme.textTheme.titleLarge,
         ),
@@ -331,7 +342,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (var i = 0; i < _word.length; i++)
+              for (var i = 0; i < word.length; i++)
                 Container(
                   width: tile,
                   height: tile * 1.15,
@@ -348,7 +359,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
                   ),
                   child: Text(
                     _state == _WordState.shown
-                        ? _word[i]
+                        ? word[i]
                         : (i < typed.length ? typed[i] : ''),
                     style: TextStyle(
                       fontSize: tile * 0.55,
@@ -364,7 +375,9 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          '${_word.length} letters · tap the letters or use the keyboard',
+          appLanguage == AppLanguage.zh
+              ? tr('{n} letters · tap the letters', {'n': word.length})
+              : tr('{n} letters · tap the letters or use the keyboard', {'n': word.length}),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurfaceVariant,
@@ -379,13 +392,20 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
                 controller: _text,
                 focusNode: _focus,
                 enabled: !done,
-                maxLength: _word.length,
+                // Chinese is answered with the tiles (typing it needs pinyin).
+                readOnly: appLanguage == AppLanguage.zh,
+                showCursor: appLanguage != AppLanguage.zh,
+                maxLength: appLanguage == AppLanguage.en ? _word.length : null,
                 textCapitalization: TextCapitalization.characters,
                 autocorrect: false,
                 enableSuggestions: false,
                 textInputAction: TextInputAction.done,
                 inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp('[A-Za-z]')),
+                  FilteringTextInputFormatter.allow(switch (appLanguage) {
+                    AppLanguage.en => RegExp('[A-Za-z]'),
+                    AppLanguage.th => RegExp('[\u0E00-\u0E7F]'),
+                    AppLanguage.zh => RegExp('[\u4E00-\u9FFF]'),
+                  }),
                 ],
                 onSubmitted: (_) => _check(),
                 style: const TextStyle(
@@ -395,7 +415,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
                 ),
                 decoration: InputDecoration(
                   counterText: '',
-                  hintText: 'Type here',
+                  hintText: appLanguage == AppLanguage.zh ? tr('Tap the tiles') : tr('Type here'),
                   prefixIcon: const Icon(Icons.keyboard_rounded),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(18),
@@ -407,7 +427,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
             IconButton.filledTonal(
               key: const Key('type-backspace'),
               iconSize: 30,
-              tooltip: 'Remove last letter',
+              tooltip: tr('Remove last letter'),
               onPressed: done || typed.isEmpty ? null : _backspace,
               icon: const Icon(Icons.backspace_rounded),
             ),
@@ -427,12 +447,11 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
               switch (_state) {
                 _WordState.right =>
                   _hinted
-                      ? 'Correct! The word is $_word. (Hint used: half a point.)'
-                      : 'Correct! The word is $_word.',
-                _WordState.shown => 'Not quite. The word was $_word.',
+                      ? tr('Correct! The word is {word}. (Hint used: half a point.)', {'word': _word})
+                      : tr('Correct! The word is {word}.', {'word': _word}),
+                _WordState.shown => tr('Not quite. The word was {word}.', {'word': _word}),
                 _WordState.typing =>
-                  'Not quite. Try again (${_tries - _wrong} try left) '
-                      'or press Hint.',
+                  tr('Not quite. Try again ({n} try left) or press Hint.', {'n': _tries - _wrong}),
               },
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.w600,

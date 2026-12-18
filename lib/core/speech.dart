@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 import '../data/providers.dart';
+import 'i18n.dart';
 import 'voice_clips.dart';
 
 /// Which narrator reads things aloud.
@@ -65,7 +66,8 @@ const _femaleHints = ['sfg', 'tpf', 'tpc', 'iob', 'iog', 'samantha', 'karen', 'm
 
 /// Picks an English phone voice of [gender] from flutter_tts's voice list.
 @visibleForTesting
-Map<String, String>? pickPhoneVoice(List<dynamic> voices, NarratorGender gender) {
+Map<String, String>? pickPhoneVoice(List<dynamic> voices, NarratorGender gender,
+    [AppLanguage lang = AppLanguage.en]) {
   String? sexOf(Map v) {
     final g = '${v['gender'] ?? ''}'.toLowerCase();
     if (g.contains('female')) return 'female';
@@ -83,9 +85,9 @@ Map<String, String>? pickPhoneVoice(List<dynamic> voices, NarratorGender gender)
   for (final v in voices) {
     if (v is! Map) continue;
     final locale = '${v['locale'] ?? ''}'.toLowerCase().replaceAll('_', '-');
-    if (!locale.startsWith('en')) continue;
+    if (!locale.startsWith(lang.code)) continue;
     if (sexOf(v) != gender.name) continue;
-    final score = (locale == 'en-us' ? 2 : 0) +
+    final score = (locale == lang.ttsLocale.toLowerCase() ? 2 : 0) +
         ('${v['name']}'.toLowerCase().contains('network') ? 0 : 1);
     if (score > bestScore) {
       best = v;
@@ -105,6 +107,7 @@ class Speech extends Notifier<bool> {
   AudioPlayer? _player;
   bool _ready = false;
   NarratorGender? _phoneGender;
+  AppLanguage? _phoneLang;
   DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Bumped on every new line or stop, so an old clip queue gives up.
@@ -132,7 +135,6 @@ class Speech extends Notifier<bool> {
     if (_ready) return;
     _ready = true;
     try {
-      await _tts.setLanguage('en-US');
       await _tts.setSpeechRate(0.42); // slower for clarity
       await _tts.setPitch(1.05);
     } catch (e) {
@@ -143,11 +145,14 @@ class Speech extends Notifier<bool> {
   /// Matches the phone voice to the chosen narrator, as far as the phone
   /// allows. Without a male phone voice, a lower pitch is used instead.
   Future<void> _matchPhoneVoice(NarratorGender g) async {
-    if (_phoneGender == g) return;
+    final lang = appLanguage;
+    if (_phoneGender == g && _phoneLang == lang) return;
     _phoneGender = g;
+    _phoneLang = lang;
     try {
+      await _tts.setLanguage(lang.ttsLocale);
       final voices = await _tts.getVoices;
-      final pick = voices is List ? pickPhoneVoice(voices, g) : null;
+      final pick = voices is List ? pickPhoneVoice(voices, g, lang) : null;
       if (pick != null) await _tts.setVoice(pick);
       await _tts.setPitch(g == NarratorGender.male && pick == null ? 0.8 : 1.05);
     } catch (e) {
@@ -168,7 +173,8 @@ class Speech extends Notifier<bool> {
     final narrator = ref.read(narratorProvider);
     final turn = ++_turn;
 
-    if (narrator.recorded) {
+    // The recorded voice is English only for now.
+    if (narrator.recorded && appLanguage == AppLanguage.en) {
       final lib = ref.read(voiceLibraryProvider).value ?? VoiceLibrary.empty;
       final clips = sample || lib.complete(narrator.gender)
           ? lib.assetsFor(text, narrator.gender)

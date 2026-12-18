@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings_controller.dart';
+import '../../core/i18n.dart';
 import '../../core/speech.dart';
 import '../../core/voice_clips.dart';
 import '../../core/theme.dart';
@@ -90,6 +91,24 @@ Future<void> showSettingsSheet(BuildContext context, WidgetRef ref) {
                   Text('Signed in as ${user.displayName} (@${user.username})',
                       style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 20),
+                SectionTitle(tr('Language'), color: EggColors.yolkDeep),
+                SegmentedButton<AppLanguage>(
+                  key: const Key('language'),
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    minimumSize: const Size(0, 58),
+                    textStyle: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                  segments: [
+                    for (final l in AppLanguage.values)
+                      ButtonSegment(value: l, label: Text(l.label)),
+                  ],
+                  selected: {ref.watch(languageProvider)},
+                  onSelectionChanged: (s) =>
+                      ref.read(languageProvider.notifier).set(s.first),
+                ),
+                const SizedBox(height: 24),
                 const SectionTitle('Appearance', color: EggColors.yolkDeep),
                 SegmentedButton<ThemeMode>(
                   style: SegmentedButton.styleFrom(
@@ -254,6 +273,8 @@ class NarratorSettingsPanel extends ConsumerWidget {
     final total = lib.total;
     final status = !n.recorded
         ? 'Uses the voice built into this phone.'
+        : appLanguage != AppLanguage.en
+        ? 'The EggBuddy voice speaks English only for now, so the phone voice is used.'
         : recorded == 0
             ? 'The ${n.gender.label.toLowerCase()} EggBuddy voice is not recorded yet, '
                 'so the phone voice is used for now.'
@@ -289,7 +310,7 @@ class NarratorSettingsPanel extends ConsumerWidget {
           selected: {n.gender},
           onSelectionChanged: (s) {
             notifier.setGender(s.first);
-            ref.read(speechProvider.notifier).say(narratorTestLine, sample: true);
+            ref.read(speechProvider.notifier).say(tr(narratorTestLine), sample: true);
           },
         ),
         const SizedBox(height: 8),
@@ -298,7 +319,7 @@ class NarratorSettingsPanel extends ConsumerWidget {
         OutlinedButton.icon(
           key: const Key('narrator-test'),
           style: OutlinedButton.styleFrom(minimumSize: const Size(0, 54)),
-          onPressed: () => ref.read(speechProvider.notifier).say(narratorTestLine, sample: true),
+          onPressed: () => ref.read(speechProvider.notifier).say(tr(narratorTestLine), sample: true),
           icon: const Icon(Icons.play_arrow_rounded),
           label: const Text('Test voice', style: TextStyle(fontSize: 17)),
         ),

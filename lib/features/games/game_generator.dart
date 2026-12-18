@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../core/i18n.dart';
 import 'game_content.dart';
 import 'game_models.dart';
 
@@ -74,15 +75,23 @@ class GameGenerator {
         ChoiceRound(
           prompt: switch (kind) {
             // Non-breaking space keeps "…" on the same line as the last word.
-            'saying' => 'Finish the saying:\n"${q.question.replaceAll(' …', ' …')}"',
-            'opposite' => 'What is the opposite of\n"${q.question.toUpperCase()}"?',
+            'saying' => tr('Finish the saying:\n"{saying}"',
+                {'saying': q.question.replaceAll(' …', ' …')}),
+            'opposite' => tr('What is the opposite of\n"{word}"?',
+                {'word': q.question.toUpperCase()}),
             _ => q.question,
           },
           choices: [q.answer, ...q.wrong.take(wrongCount)]..shuffle(_r),
           answer: q.answer,
           explain: switch (kind) {
-            'saying' => '"${q.question.replaceAll(' …', '').replaceAll('…', '')} ${q.answer}."',
-            'opposite' => 'The opposite of ${q.question} is ${q.answer}.',
+            // English sayings have a space before the missing end; Thai
+            // and Chinese do not.
+            'saying' => tr('"{saying}."', {
+                'saying': '${q.question.replaceAll(' …', '').replaceAll('…', '')}'
+                    '${appLanguage == AppLanguage.en ? ' ' : ''}${q.answer}'
+              }),
+            'opposite' => tr('The opposite of {word} is {answer}.',
+                {'word': q.question, 'answer': q.answer}),
             _ => q.fact,
           },
         ),
@@ -117,10 +126,11 @@ class GameGenerator {
     final same = (List.of(main.items)..shuffle(_r)).take(sameCount).toList();
     final oddWord = odd.items[_r.nextInt(odd.items.length)];
     return ChoiceRound(
-      prompt: 'Which one does not belong?',
+      prompt: tr('Which one does not belong?'),
       choices: [...same, oddWord]..shuffle(_r),
       answer: oddWord,
-      explain: '$oddWord is ${odd.one}. The others are ${main.many}.',
+      explain: tr('{word} is {one}. The others are {many}.',
+          {'word': oddWord, 'one': odd.one, 'many': main.many}),
     );
   }
 
@@ -222,12 +232,13 @@ class GameGenerator {
     final one = 5 * (4 + _r.nextInt(30)); // 20 .. 165
     final two = 5 * (4 + _r.nextInt(30));
     return _numberRound(
-      'You buy rice for $one baht and fruit for $two baht.\n'
-      'You pay with a 500 baht note.\nHow much change do you get?',
+      tr('You buy rice for {one} baht and fruit for {two} baht.\n'
+          'You pay with a 500 baht note.\nHow much change do you get?',
+          {'one': one, 'two': two}),
       500 - one - two,
       d,
       spread: 10,
-      unit: ' baht',
+      unit: tr(' baht'),
     );
   }
 
@@ -235,11 +246,12 @@ class GameGenerator {
   ChoiceRound _change(Difficulty d) {
     final cost = 5 * (1 + _r.nextInt(19)); // 5 .. 95
     return _numberRound(
-      'You pay with a 100 baht note.\nThe item costs $cost baht.\nHow much change do you get?',
+      tr('You pay with a 100 baht note.\nThe item costs {cost} baht.\nHow much change do you get?',
+          {'cost': cost}),
       100 - cost,
       d,
       spread: 10,
-      unit: ' baht',
+      unit: tr(' baht'),
     );
   }
 
@@ -265,7 +277,7 @@ class GameGenerator {
       prompt: prompt,
       choices: choices,
       answer: '$answer$unit',
-      explain: 'The answer is $answer$unit.',
+      explain: tr('The answer is {answer}.', {'answer': '$answer$unit'}),
     );
   }
 
@@ -310,7 +322,7 @@ class GameGenerator {
     const shown = 4;
 
     ChoiceRound numbers(List<int> seq, int spread) => _numberRound(
-          'What comes next?\n${seq.take(shown).join(',  ')},  ?',
+          tr('What comes next?\n{seq},  ?', {'seq': seq.take(shown).join(',  ')}),
           seq[shown],
           d,
           spread: spread,
@@ -418,10 +430,12 @@ class GameGenerator {
     final wrong = (List.of(names)..remove(answer)..removeWhere(seq.contains)..shuffle(_r))
         .take(choicesFor(d) - 1);
     return ChoiceRound(
-      prompt: 'Which $what comes next?\n${seq.take(shownCount).join(',  ')},  ?',
+      prompt: what == 'day'
+          ? tr('Which day comes next?\n{seq},  ?', {'seq': seq.take(shownCount).join(',  ')})
+          : tr('Which month comes next?\n{seq},  ?', {'seq': seq.take(shownCount).join(',  ')}),
       choices: [answer, ...wrong]..shuffle(_r),
       answer: answer,
-      explain: 'After ${seq[shownCount - 1]} comes $answer.',
+      explain: tr('After {last} comes {answer}.', {'last': seq[shownCount - 1], 'answer': answer}),
     );
   }
 
@@ -432,11 +446,10 @@ class GameGenerator {
     return [
       for (final word in pool.take(n))
         ChoiceRound(
-          prompt:
-              'Which word is hidden here?\n${scrambled(word).split('').join(' ')}',
+          prompt: tr('Which word is hidden here?\n{tiles}', {'tiles': scrambled(word).join(' ')}),
           choices: [word, ...scrambleDistractors(word, d)]..shuffle(_r),
           answer: word,
-          explain: 'The letters spell $word.',
+          explain: tr('The letters spell {word}.', {'word': word}),
         ),
     ];
   }
@@ -456,8 +469,11 @@ class GameGenerator {
             ..shuffle(_r);
       return same.take(need).toList();
     }
-    int score(String w) =>
-        (w.length - word.length).abs() * 2 + (w[0] == word[0] ? 0 : 1);
+    final tiles = letterUnits(word);
+    int score(String w) {
+      final t = letterUnits(w);
+      return (t.length - tiles.length).abs() * 2 + (t.first == tiles.first ? 0 : 1);
+    }
     all.sort((a, b) => score(a).compareTo(score(b)));
     return all.take(need).toList();
   }
@@ -467,18 +483,15 @@ class GameGenerator {
     GameContent.scrambleWords[d]!,
   )..shuffle(_r)).take(roundsFor(d, level)).toList();
 
-  /// The letters of [word] jumbled, never in the right order.
-  String scrambled(String word) => _mix(word);
-
-  /// Shuffles the letters so the word is never shown as it is.
-  String _mix(String word) {
-    final letters = word.split('');
+  /// The tiles of [word] (see [letterUnits]) jumbled, never in the right
+  /// order.
+  List<String> scrambled(String word) {
+    final tiles = letterUnits(word);
     for (var i = 0; i < 20; i++) {
-      letters.shuffle(_r);
-      final m = letters.join();
-      if (m != word) return m;
+      final m = List.of(tiles)..shuffle(_r);
+      if (m.join() != word) return m;
     }
-    return word.split('').reversed.join();
+    return tiles.reversed.toList();
   }
 
   // ------------------------------------------------------ colour sequence
@@ -540,7 +553,7 @@ class GameGenerator {
       else if (i.isEven)
         '${i ~/ 2 + 1}'
       else
-        String.fromCharCode(65 + i ~/ 2),
+        GameContent.orderLetters[i ~/ 2],
   ];
 
   /// The same labels, jumbled for the board.
