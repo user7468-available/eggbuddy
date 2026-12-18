@@ -92,6 +92,10 @@ class VoiceLibrary {
   int recorded(NarratorGender g) => clips[g]?.length ?? 0;
   bool get hasAny => clips.values.any((s) => s.isNotEmpty);
 
+  /// Every line is recorded in [g]'s voice. Until then the app keeps the
+  /// phone voice, so one game never mixes two voices.
+  bool complete(NarratorGender g) => total > 0 && recorded(g) >= total;
+
   /// Asset paths for [text] in [g]'s voice, or null if any part is missing.
   List<String>? assetsFor(String text, NarratorGender g) {
     final have = clips[g];

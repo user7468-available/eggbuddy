@@ -257,10 +257,10 @@ class NarratorSettingsPanel extends ConsumerWidget {
         : recorded == 0
             ? 'The ${n.gender.label.toLowerCase()} EggBuddy voice is not recorded yet, '
                 'so the phone voice is used for now.'
-            : recorded >= total && total > 0
+            : lib.complete(n.gender)
                 ? 'Works offline, no internet needed. Voice by ElevenLabs.'
-                : '$recorded of $total lines recorded; the rest use the phone voice '
-                    'for now. Voice by ElevenLabs.';
+                : '$recorded of $total lines recorded. Games use the phone voice '
+                    'until it is finished; Test voice plays a sample. Voice by ElevenLabs.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -289,7 +289,7 @@ class NarratorSettingsPanel extends ConsumerWidget {
           selected: {n.gender},
           onSelectionChanged: (s) {
             notifier.setGender(s.first);
-            ref.read(speechProvider.notifier).say(narratorTestLine);
+            ref.read(speechProvider.notifier).say(narratorTestLine, sample: true);
           },
         ),
         const SizedBox(height: 8),
@@ -298,7 +298,7 @@ class NarratorSettingsPanel extends ConsumerWidget {
         OutlinedButton.icon(
           key: const Key('narrator-test'),
           style: OutlinedButton.styleFrom(minimumSize: const Size(0, 54)),
-          onPressed: () => ref.read(speechProvider.notifier).say(narratorTestLine),
+          onPressed: () => ref.read(speechProvider.notifier).say(narratorTestLine, sample: true),
           icon: const Icon(Icons.play_arrow_rounded),
           label: const Text('Test voice', style: TextStyle(fontSize: 17)),
         ),

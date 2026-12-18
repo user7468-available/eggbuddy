@@ -163,6 +163,16 @@ String encode(List<Map<String, String>> lines) =>
     '${const JsonEncoder.withIndent('  ').convert(lines)}\n';
 
 void main() {
+  test('the recorded voice is used only once every line is recorded', () {
+    const half = VoiceLibrary(total: 2, clips: {
+      NarratorGender.female: {'a'},
+      NarratorGender.male: {'a', 'b'},
+    });
+    expect(half.complete(NarratorGender.female), isFalse);
+    expect(half.complete(NarratorGender.male), isTrue);
+    expect(VoiceLibrary.empty.complete(NarratorGender.female), isFalse);
+  });
+
   test('voice parts split sentences, lists and choices', () {
     expect(voiceParts('Not quite. The answer is Cow.'), ['Not quite.', 'The answer is', 'Cow.']);
     expect(voiceParts('Which animal says "moo"? Is it Cow, or Cat, or Duck?'),

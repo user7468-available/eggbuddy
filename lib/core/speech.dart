@@ -157,8 +157,10 @@ class Speech extends Notifier<bool> {
 
   /// Speak [text]. With [interrupt] false, skips if something was said in
   /// the last [minGap] (avoids talking over itself during exercise).
+  /// The recorded voice is used once it is fully recorded; [sample] lets the
+  /// Settings "Test voice" play it before then.
   Future<void> say(String text,
-      {bool interrupt = true, Duration minGap = Duration.zero}) async {
+      {bool interrupt = true, Duration minGap = Duration.zero, bool sample = false}) async {
     if (!state) return;
     final now = DateTime.now();
     if (!interrupt && (now.difference(_last) < minGap || _playing)) return;
@@ -168,7 +170,9 @@ class Speech extends Notifier<bool> {
 
     if (narrator.recorded) {
       final lib = ref.read(voiceLibraryProvider).value ?? VoiceLibrary.empty;
-      final clips = lib.assetsFor(text, narrator.gender);
+      final clips = sample || lib.complete(narrator.gender)
+          ? lib.assetsFor(text, narrator.gender)
+          : null;
       if (clips != null) {
         if (interrupt) await _stopSound();
         await _playClips(clips, turn);

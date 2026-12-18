@@ -66,6 +66,7 @@ void main() {
           NarratorGender.male: {'a', 'b', 'c'},
         }));
     expect(find.textContaining('2 of 3 lines recorded'), findsOneWidget);
+    expect(find.textContaining('phone voice until it is finished'), findsOneWidget);
     expect(find.textContaining('Voice by ElevenLabs'), findsOneWidget);
     await tester.tap(find.text('Male'));
     await tester.pump();
