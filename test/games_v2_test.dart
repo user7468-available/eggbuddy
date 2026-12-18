@@ -10,6 +10,7 @@ import 'package:egg_buddy/core/theme.dart';
 import 'package:egg_buddy/data/event_logger.dart';
 import 'package:egg_buddy/data/models/detection_event.dart';
 import 'package:egg_buddy/data/providers.dart';
+import 'package:egg_buddy/features/games/choice_game_screen.dart';
 import 'package:egg_buddy/features/games/game_content.dart';
 import 'package:egg_buddy/features/games/game_generator.dart';
 import 'package:egg_buddy/features/games/game_level_page.dart';
@@ -307,5 +308,16 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Perfect!'), findsOneWidget);
+  });
+
+  testWidgets('leaving a game screen stops the voice without errors', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      ChoiceGameScreen(game: GameId.quiz, difficulty: Difficulty.easy, level: 1),
+    );
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
   });
 }

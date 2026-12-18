@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/permissions.dart';
 import '../../core/speech.dart';
 import '../../core/theme.dart';
@@ -47,12 +48,12 @@ class _VisionPageState extends ConsumerState<VisionPage> {
     final theme = Theme.of(context);
 
     return PageScaffold(
-      title: 'Vision',
+      title: tr('Vision'),
       header: GradientHeader(
-        title: 'Move and smile',
+        title: tr('Move and smile'),
         subtitle: v.running
-            ? (v.mood != null ? 'You look ${v.mood!.mood.label.toLowerCase()}' : 'Watching…')
-            : 'Exercise with me and I\'ll keep you safe',
+            ? (v.mood != null ? v.mood!.mood.lookLine : tr('Watching…'))
+            : tr('Exercise with me and I\'ll keep you safe'),
         accent: EggColors.vision,
         mood: v.eggMood,
       ),
@@ -89,7 +90,7 @@ class _VisionPageState extends ConsumerState<VisionPage> {
                         height: 24,
                         child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))
                     : Icon(v.running ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 30),
-                label: Text(v.running ? 'Stop' : 'Start'),
+                label: Text(v.running ? tr('Stop') : tr('Start')),
               ),
             ),
             const SizedBox(width: 10),
@@ -97,7 +98,7 @@ class _VisionPageState extends ConsumerState<VisionPage> {
               key: const Key('vision-reset'),
               iconSize: 30,
               padding: const EdgeInsets.all(16),
-              tooltip: 'Reset camera (turn off and on again)',
+              tooltip: tr('Reset camera (turn off and on again)'),
               onPressed: v.starting || !v.running ? null : ctrl.restart,
               icon: const Icon(Icons.refresh_rounded),
             ),
@@ -106,7 +107,7 @@ class _VisionPageState extends ConsumerState<VisionPage> {
               IconButton.filledTonal(
                 iconSize: 30,
                 padding: const EdgeInsets.all(16),
-                tooltip: 'Switch camera',
+                tooltip: tr('Switch camera'),
                 onPressed: ctrl.flipCamera,
                 icon: const Icon(Icons.cameraswitch_rounded),
               ),
@@ -114,13 +115,13 @@ class _VisionPageState extends ConsumerState<VisionPage> {
           ],
         ),
         const SizedBox(height: 22),
-        const SectionTitle('Exercise', color: EggColors.vision),
+        SectionTitle(tr('Exercise'), color: EggColors.vision),
         _ExerciseCard(state: v),
         const SizedBox(height: 22),
-        const SectionTitle('How you look', color: EggColors.vision),
+        SectionTitle(tr('How you look'), color: EggColors.vision),
         _MoodCard(state: v),
         const SizedBox(height: 22),
-        const SectionTitle('Hand signals', color: EggColors.vision),
+        SectionTitle(tr('Hand signals'), color: EggColors.vision),
         _GestureCard(state: v),
         const SizedBox(height: 22),
         const _SafetyNote(),
@@ -147,45 +148,44 @@ class _WebVisionPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PageScaffold(
-      title: 'Vision',
-      header: const GradientHeader(
-        title: 'Move and smile',
-        subtitle: 'Exercise with me and I\'ll keep you safe',
+      title: tr('Vision'),
+      header: GradientHeader(
+        title: tr('Move and smile'),
+        subtitle: tr('Exercise with me and I\'ll keep you safe'),
         accent: EggColors.vision,
         mood: EggMood.happy,
       ),
-      children: const [
+      children: [
         WebOnlyNotice(
-          text: 'Web preview: the camera features use Google MediaPipe on the '
-              'phone, so they run in the Android and iPhone app.',
+          text: tr('Web preview: the camera features use Google MediaPipe on the phone, so they run in the Android and iPhone app.'),
         ),
-        SizedBox(height: 18),
+        const SizedBox(height: 18),
         FeatureTile(
           icon: Icons.fitness_center_rounded,
           color: EggColors.vision,
-          title: 'Counts your reps',
-          subtitle: 'Sit-to-stand and arm raises, with friendly tips out loud',
+          title: tr('Counts your reps'),
+          subtitle: tr('Sit-to-stand and arm raises, with friendly tips out loud'),
         ),
-        SizedBox(height: 12),
+        const SizedBox(height: 12),
         FeatureTile(
           icon: Icons.mood_rounded,
           color: EggColors.yolkDeep,
-          title: 'Notices your mood',
-          subtitle: 'Happy, calm or sleepy — from your smile and eyes',
+          title: tr('Notices your mood'),
+          subtitle: tr('Happy, calm or sleepy — from your smile and eyes'),
         ),
-        SizedBox(height: 12),
+        const SizedBox(height: 12),
         FeatureTile(
           icon: Icons.back_hand_rounded,
           color: EggColors.sky,
-          title: 'Arm signals drive the robot',
-          subtitle: 'Hands up = stop, one hand up = come here',
+          title: tr('Arm signals drive the robot'),
+          subtitle: tr('Hands up = stop, one hand up = come here'),
         ),
-        SizedBox(height: 12),
+        const SizedBox(height: 12),
         FeatureTile(
           icon: Icons.health_and_safety_rounded,
           color: EggColors.coral,
-          title: 'Fall watch',
-          subtitle: 'Asks "Are you okay?" if it sees a fall',
+          title: tr('Fall watch'),
+          subtitle: tr('Asks "Are you okay?" if it sees a fall'),
         ),
       ],
     );
@@ -204,16 +204,16 @@ class _SourcePicker extends StatelessWidget {
         minimumSize: const Size(0, 60),
         textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
       ),
-      segments: const [
+      segments: [
         ButtonSegment(
           value: VisionSource.phone,
-          icon: Icon(Icons.phone_android_rounded),
-          label: Text('Phone camera'),
+          icon: const Icon(Icons.phone_android_rounded),
+          label: Text(tr('Phone camera')),
         ),
         ButtonSegment(
           value: VisionSource.robot,
-          icon: Icon(Icons.egg_rounded),
-          label: Text('Robot camera'),
+          icon: const Icon(Icons.egg_rounded),
+          label: Text(tr('Robot camera')),
         ),
       ],
       selected: {source},
@@ -249,7 +249,7 @@ class _ErrorBox extends StatelessWidget {
             FilledButton.tonalIcon(
               onPressed: AppPermissions.openSettings,
               icon: const Icon(Icons.settings_rounded),
-              label: const Text('Open settings'),
+              label: Text(tr('Open settings')),
             ),
           ],
         ],
@@ -294,7 +294,7 @@ class _Preview extends StatelessWidget {
               child: OverlayIconButton(
                 key: const Key('vision-fullscreen'),
                 icon: Icons.fullscreen_rounded,
-                tooltip: 'Full screen',
+                tooltip: tr('Full screen'),
                 onPressed: full,
               ),
             ),
@@ -306,15 +306,15 @@ class _Preview extends StatelessWidget {
         aspectRatio: 3 / 4,
         child: Container(
           color: const Color(0xFF1E1B26),
-          child: const Center(
+          child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.accessibility_new_rounded, size: 64, color: Colors.white70),
-                SizedBox(height: 10),
-                Text('Tap Start, then stand so\nyour whole body is visible',
+                const Icon(Icons.accessibility_new_rounded, size: 64, color: Colors.white70),
+                const SizedBox(height: 10),
+                Text(tr('Tap Start, then stand so\nyour whole body is visible'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white, fontSize: 18)),
+                    style: const TextStyle(color: Colors.white, fontSize: 18)),
               ],
             ),
           ),
@@ -401,25 +401,25 @@ class VisionFullScreen extends ConsumerWidget {
                 '${v.feedback != null ? '  ·  ${v.feedback}' : ''}'),
           ),
         if (v.mood != null)
-          OverlayChip(child: Text(v.mood!.mood.label)),
+          OverlayChip(child: Text(v.mood!.mood.shownLabel)),
       ],
       actions: [
         OverlayButton(
           icon: v.running ? Icons.stop_rounded : Icons.play_arrow_rounded,
-          label: v.running ? 'Stop' : 'Start',
+          label: v.running ? tr('Stop') : tr('Start'),
           color: v.running ? const Color(0xFFE53935) : null,
           onPressed: v.starting ? null : (v.running ? ctrl.stop : ctrl.start),
         ),
         OverlayButton(
           key: const Key('fs-reset'),
           icon: Icons.refresh_rounded,
-          label: 'Reset',
+          label: tr('Reset'),
           onPressed: v.starting || !v.running ? null : ctrl.restart,
         ),
         if (!robotCam)
           OverlayButton(
             icon: Icons.cameraswitch_rounded,
-            label: 'Flip camera',
+            label: tr('Flip camera'),
             onPressed: v.running ? ctrl.flipCamera : null,
           ),
       ],
@@ -432,12 +432,12 @@ class _FullScreenHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Padding(
-        padding: EdgeInsets.all(24),
-        child: Text('Tap Start to turn the camera on',
+        padding: const EdgeInsets.all(24),
+        child: Text(tr('Tap Start to turn the camera on'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: 20)),
+            style: const TextStyle(color: Colors.white, fontSize: 20)),
       ),
     );
   }
@@ -628,10 +628,10 @@ class _ExerciseCard extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Reps', style: theme.textTheme.titleLarge),
+                        Text(tr('Reps'), style: theme.textTheme.titleLarge),
                         const SizedBox(height: 4),
                         Text(
-                          state.feedback ?? (state.running ? 'Go when you\'re ready' : 'Press Start'),
+                          state.feedback ?? (state.running ? tr('Go when you\'re ready') : tr('Press Start')),
                           style: theme.textTheme.bodyLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: state.lastRepGood
@@ -650,7 +650,7 @@ class _ExerciseCard extends ConsumerWidget {
                 child: TextButton.icon(
                   onPressed: ctrl.resetReps,
                   icon: const Icon(Icons.restart_alt_rounded),
-                  label: const Text('Reset count'),
+                  label: Text(tr('Reset count')),
                 ),
               ),
             ],
@@ -690,11 +690,11 @@ class _MoodCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(mood?.mood.label ?? 'Not sure yet', style: theme.textTheme.titleLarge),
+                      Text(mood?.mood.shownLabel ?? tr('Not sure yet'), style: theme.textTheme.titleLarge),
                       Text(
                         mood == null
-                            ? 'Look at the camera for a moment'
-                            : 'Confidence ${(mood.confidence * 100).round()}%',
+                            ? tr('Look at the camera for a moment')
+                            : tr('Confidence {n}%', {'n': (mood.confidence * 100).round()}),
                         style: theme.textTheme.bodyMedium,
                       ),
                     ],
@@ -706,8 +706,8 @@ class _MoodCard extends ConsumerWidget {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.record_voice_over_rounded, size: 30),
-              title: const Text('Talk to me', style: TextStyle(fontSize: 20)),
-              subtitle: const Text('Count reps and give tips out loud'),
+              title: Text(tr('Talk to me'), style: const TextStyle(fontSize: 20)),
+              subtitle: Text(tr('Count reps and give tips out loud')),
               value: voiceOn,
               onChanged: ref.read(speechProvider.notifier).setEnabled,
             ),
@@ -735,14 +735,14 @@ class _GestureCard extends ConsumerWidget {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.back_hand_rounded, size: 30),
-              title: const Text('Control robot with my arms', style: TextStyle(fontSize: 20)),
-              subtitle: Text(connected ? 'Robot connected' : 'Connect the robot first'),
+              title: Text(tr('Control robot with my arms'), style: const TextStyle(fontSize: 20)),
+              subtitle: Text(connected ? tr('Robot connected') : tr('Connect the robot first')),
               value: state.gesturesOn,
               onChanged: ref.read(visionControllerProvider.notifier).setGestures,
             ),
             if (state.gesturesOn && state.gestureCandidate != null) ...[
               const SizedBox(height: 8),
-              Text('${state.gestureCandidate!.pose} → ${state.gestureCandidate!.action}',
+              Text('${state.gestureCandidate!.poseText} → ${state.gestureCandidate!.actionText}',
                   style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               ClipRRect(
@@ -756,7 +756,8 @@ class _GestureCard extends ConsumerWidget {
             ],
             if (state.lastGesture != null) ...[
               const SizedBox(height: 10),
-              Text('Last: ${state.lastGesture!.action}', style: theme.textTheme.bodyMedium),
+              Text(tr('Last: {action}', {'action': state.lastGesture!.actionText}),
+                  style: theme.textTheme.bodyMedium),
             ],
             const SizedBox(height: 12),
             for (final g in RobotGesture.values)
@@ -767,13 +768,13 @@ class _GestureCard extends ConsumerWidget {
                     const Icon(Icons.circle, size: 10, color: EggColors.vision),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text('${g.pose} = ${g.action}',
+                      child: Text('${g.poseText} = ${g.actionText}',
                           style: theme.textTheme.bodyMedium),
                     ),
                   ],
                 ),
               ),
-            Text('Hold the pose for 1 second.',
+            Text(tr('Hold the pose for 1 second.'),
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ],
@@ -791,9 +792,8 @@ class _SafetyNote extends StatelessWidget {
     return FeatureTile(
       icon: Icons.health_and_safety_rounded,
       color: EggColors.coral,
-      title: 'Fall watch is on',
-      subtitle: 'While the camera runs, I ask "Are you okay?" if you fall. '
-          'This is a test feature, not a medical alarm.',
+      title: tr('Fall watch is on'),
+      subtitle: tr('While the camera runs, I ask "Are you okay?" if you fall. This is a test feature, not a medical alarm.'),
     );
   }
 }
@@ -807,11 +807,11 @@ class _FallDialog extends StatelessWidget {
     return AlertDialog(
       backgroundColor: scheme.errorContainer,
       icon: Icon(Icons.warning_amber_rounded, size: 72, color: scheme.error),
-      title: Text('Are you okay?',
+      title: Text(tr('Are you okay?'),
           style: TextStyle(
               fontSize: 32, fontWeight: FontWeight.w900, color: scheme.onErrorContainer)),
       content: Text(
-        'It looks like you may have fallen.',
+        tr('It looks like you may have fallen.'),
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 22, color: scheme.onErrorContainer),
       ),
@@ -827,7 +827,7 @@ class _FallDialog extends StatelessWidget {
             ),
             onPressed: () => Navigator.pop(context, true),
             icon: const Icon(Icons.thumb_up_rounded, size: 34),
-            label: const Text("I'm OK"),
+            label: Text(tr('I\'m OK')),
           ),
         ),
         const SizedBox(height: 8),
@@ -842,7 +842,7 @@ class _FallDialog extends StatelessWidget {
                   const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
             ),
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('I need help'),
+            child: Text(tr('I need help')),
           ),
         ),
       ],

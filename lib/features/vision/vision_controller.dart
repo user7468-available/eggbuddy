@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:eggbuddy_vision/eggbuddy_vision.dart';
 
+import '../../core/i18n.dart';
 import '../../core/orientation_lock.dart';
 import '../../core/permissions.dart';
 import '../../core/speech.dart';
@@ -225,7 +226,7 @@ class VisionController extends Notifier<VisionState> {
         await _modelsReady;
       } catch (e) {
         _modelsReady = null;
-        state = state.copyWith(error: () => 'Could not load the vision models.');
+        state = state.copyWith(error: () => tr('Could not load the vision models.'));
         rethrow;
       }
       if (state.source == VisionSource.phone) {
@@ -241,7 +242,7 @@ class VisionController extends Notifier<VisionState> {
         starting: false,
         running: false,
         cameraReady: false,
-        error: () => state.error ?? 'Could not start the camera.',
+        error: () => state.error ?? tr('Could not start the camera.'),
       );
     }
   }
@@ -299,7 +300,7 @@ class VisionController extends Notifier<VisionState> {
     }
     final cams = await availableCameras();
     if (cams.isEmpty) {
-      state = state.copyWith(error: () => 'No camera found on this phone.');
+      state = state.copyWith(error: () => tr('No camera found on this phone.'));
       throw StateError('no camera');
     }
     final wanted =
@@ -482,7 +483,7 @@ class VisionController extends Notifier<VisionState> {
       final fall = _fall.update(body);
       if (fall != null) {
         next = next.copyWith(fallAlert: () => fall);
-        ref.read(speechProvider.notifier).say('Are you okay? Tap I am OK if you are fine.');
+        ref.read(speechProvider.notifier).say(tr('Are you okay? Tap I am OK if you are fine.'));
         ref.read(robotControllerProvider.notifier).send(RobotCommand.stop);
       }
     }
@@ -516,7 +517,7 @@ class VisionController extends Notifier<VisionState> {
       case RobotGesture.wiggle:
         robot.send(RobotCommand.wiggle);
     }
-    ref.read(speechProvider.notifier).say(g.action);
+    ref.read(speechProvider.notifier).say(g.actionText);
     ref.read(eventLoggerProvider).log(
           EventType.gesture,
           '${g.pose}: ${g.action}',

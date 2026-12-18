@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/speech.dart';
 import '../../core/widgets/egg_mascot.dart';
 import 'game_generator.dart';
@@ -31,6 +32,9 @@ class ChoiceGameScreen extends ConsumerStatefulWidget {
 }
 
 class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
+  // Read once: ref cannot be used in dispose().
+  late final Speech _speech;
+
   late final List<ChoiceRound> _rounds;
   int _index = 0;
   int _correct = 0;
@@ -45,6 +49,7 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
   @override
   void initState() {
     super.initState();
+    _speech = ref.read(speechProvider.notifier);
     _rounds = (widget.generator ?? GameGenerator())
         .choiceRounds(widget.game, widget.difficulty, widget.level);
     WidgetsBinding.instance.addPostFrameCallback((_) => _read());
@@ -53,7 +58,7 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
   @override
   void dispose() {
     _scroll.dispose();
-    ref.read(speechProvider.notifier).stop();
+    _speech.stop();
     super.dispose();
   }
 
@@ -63,9 +68,10 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
     // Word scramble: the jumbled letters are on screen; reading them out
     // would give a different sentence every time.
     final prompt = widget.game == GameId.scramble ? r.prompt.split('\n').first : r.prompt;
-    ref.read(speechProvider.notifier).say(
-        '${prompt.replaceAll('\n', ' ').replaceAll('…', '...')} '
-        'Is it ${r.choices.join(', or ')}?');
+    ref.read(speechProvider.notifier).say(tr('{question} Is it {choices}?', {
+      'question': prompt.replaceAll('\n', ' ').replaceAll('…', '...'),
+      'choices': r.choices.join(tr(', or ')),
+    }));
   }
 
   void _answer(String choice) {
@@ -76,7 +82,9 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
       if (right) _correct++;
     });
     ref.read(speechProvider.notifier).say(
-        right ? 'Correct!' : 'Not quite. The answer is ${_round.answer}.');
+        right
+            ? tr('Correct!')
+            : tr('Not quite. The answer is {answer}.', {'answer': _round.answer}));
     // Bring the feedback into view.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
@@ -121,7 +129,7 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
         game: widget.game,
         difficulty: widget.difficulty,
         level: widget.level,
-        subtitle: 'All done!',
+        subtitle: tr('All done!'),
         mood: _stars >= 1 ? EggMood.happy : EggMood.neutral,
         children: [
           GameResultView(
@@ -129,7 +137,7 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
             difficulty: widget.difficulty,
             level: widget.level,
             stars: _stars,
-            summary: '$_correct of ${_rounds.length} correct',
+            summary: tr('{n} of {total} correct', {'n': _correct, 'total': _rounds.length}),
             suggestion: _suggestion,
           ),
         ],
@@ -145,16 +153,19 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
       game: widget.game,
       difficulty: widget.difficulty,
       level: widget.level,
-      subtitle: 'Question ${_index + 1} of ${_rounds.length}',
+      subtitle: tr('Question {n} of {total}', {'n': _index + 1, 'total': _rounds.length}),
       mood: !answered ? EggMood.neutral : (right ? EggMood.happy : EggMood.surprised),
       controller: _scroll,
       bottom: Row(
       children: [
         Expanded(
           child: OutlinedButton.icon(
+            // Narrow button: less side padding so the word fits on one line.
+            style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10)),
             onPressed: _read,
             icon: const Icon(Icons.volume_up_rounded),
-            label: const Text('Read'),
+            label: Text(tr('Read')),
           ),
         ),
         const SizedBox(width: 12),
@@ -164,7 +175,7 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
             style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
             onPressed: answered ? _next : null,
             icon: Icon(isLast ? Icons.star_rounded : Icons.arrow_forward_rounded),
-            label: Text(isLast ? 'See my stars' : 'Next'),
+            label: Text(isLast ? tr('See my stars') : tr('Next')),
           ),
         ),
       ],
@@ -214,7 +225,9 @@ class _ChoiceGameScreenState extends ConsumerState<ChoiceGameScreen> {
             ),
             child: Text(
               [
-                right ? 'Correct! Well done.' : 'Not quite. The answer is ${r.answer}.',
+                right
+                    ? tr('Correct! Well done.')
+                    : tr('Not quite. The answer is {answer}.', {'answer': r.answer}),
                 ?r.explain,
               ].join('\n'),
               style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),

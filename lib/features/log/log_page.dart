@@ -3,13 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/decor.dart';
 import '../../core/widgets/egg_mascot.dart';
+import '../../data/models/activity.dart';
 import '../../data/models/detection_event.dart';
 import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
 import '../home/home_shell.dart';
+import '../vision/pose_logic.dart' show MoodKind;
 import 'log_controller.dart';
 
 /// Colour + icon per event type, shared by chart, legend and timeline.
@@ -33,6 +36,30 @@ extension EventStyle on EventType {
       };
 }
 
+/// A saved event label (kept in English) in the current language, for the
+/// fixed labels the app writes. Others are shown as saved.
+String shownEventLabel(String saved) {
+  for (final m in MoodKind.values) {
+    if (m.label == saved) return m.shownLabel;
+  }
+  // "Daily question: First home" etc.: the kind is saved in English.
+  for (final k in ActivityKind.values) {
+    final prefix = '${k.label}: ';
+    if (saved.startsWith(prefix)) {
+      return tr('{kind}: {title}',
+          {'kind': k.displayName, 'title': saved.substring(prefix.length)});
+    }
+  }
+  return switch (saved) {
+    'Head pat' => tr('Head pat'),
+    'Squat' => tr('Squat'),
+    'Arm raise' => tr('Arm raise'),
+    'Fall alert — user said OK' => tr('Fall alert — user said OK'),
+    'Fall alert — no answer' => tr('Fall alert — no answer'),
+    _ => saved,
+  };
+}
+
 class LogPage extends ConsumerWidget {
   const LogPage({super.key});
 
@@ -45,9 +72,9 @@ class LogPage extends ConsumerWidget {
     final summary = LogSummary(list);
 
     return PageScaffold(
-      title: 'My day',
+      title: tr('My day'),
       header: GradientHeader(
-        title: view.span == LogSpan.day ? 'Your day' : 'Your week',
+        title: view.span == LogSpan.day ? tr('Your day') : tr('Your week'),
         subtitle: _rangeText(view),
         accent: EggColors.log,
         mood: summary.falls > 0
@@ -60,10 +87,13 @@ class LogPage extends ConsumerWidget {
             minimumSize: const Size(0, 58),
             textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
-          segments: const [
-            ButtonSegment(value: LogSpan.day, icon: Icon(Icons.today_rounded), label: Text('Day')),
+          segments: [
             ButtonSegment(
-                value: LogSpan.week, icon: Icon(Icons.date_range_rounded), label: Text('Week')),
+                value: LogSpan.day, icon: const Icon(Icons.today_rounded), label: Text(tr('Day'))),
+            ButtonSegment(
+                value: LogSpan.week,
+                icon: const Icon(Icons.date_range_rounded),
+                label: Text(tr('Week'))),
           ],
           selected: {view.span},
           onSelectionChanged: (s) => ctrl.setSpan(s.first),
@@ -74,7 +104,7 @@ class LogPage extends ConsumerWidget {
             IconButton.filledTonal(
               iconSize: 32,
               padding: const EdgeInsets.all(12),
-              tooltip: 'Earlier',
+              tooltip: tr('Earlier'),
               onPressed: () => ctrl.shift(-1),
               icon: const Icon(Icons.chevron_left_rounded),
             ),
@@ -88,7 +118,7 @@ class LogPage extends ConsumerWidget {
             IconButton.filledTonal(
               iconSize: 32,
               padding: const EdgeInsets.all(12),
-              tooltip: 'Later',
+              tooltip: tr('Later'),
               onPressed: view.isCurrent ? null : () => ctrl.shift(1),
               icon: const Icon(Icons.chevron_right_rounded),
             ),
@@ -97,7 +127,7 @@ class LogPage extends ConsumerWidget {
         const SizedBox(height: 18),
         _SummaryGrid(summary: summary),
         const SizedBox(height: 22),
-        SectionTitle(view.span == LogSpan.day ? 'Through the day' : 'Day by day',
+        SectionTitle(view.span == LogSpan.day ? tr('Through the day') : tr('Day by day'),
             color: EggColors.log),
         Card(
           child: Padding(
@@ -113,11 +143,11 @@ class LogPage extends ConsumerWidget {
         ),
         if (summary.moods.isNotEmpty) ...[
           const SizedBox(height: 22),
-          const SectionTitle('Moods', color: EggColors.log),
+          SectionTitle(tr('Moods'), color: EggColors.log),
           _MoodChart(moods: summary.moods),
         ],
         const SizedBox(height: 22),
-        const SectionTitle('Timeline', color: EggColors.log),
+        SectionTitle(tr('Timeline'), color: EggColors.log),
         if (events.isLoading && list.isEmpty)
           const Center(child: CircularProgressIndicator())
         else if (list.isEmpty)
@@ -131,7 +161,7 @@ class LogPage extends ConsumerWidget {
             child: TextButton.icon(
               onPressed: () => _confirmClear(context, ref),
               icon: const Icon(Icons.delete_outline_rounded),
-              label: const Text('Clear my whole log'),
+              label: Text(tr('Clear my whole log')),
             ),
           ),
       ],
@@ -144,7 +174,7 @@ class LogPage extends ConsumerWidget {
       if (v.anchor.year == today.year &&
           v.anchor.month == today.month &&
           v.anchor.day == today.day) {
-        return 'Today, ${DateFormat('d MMMM').format(v.anchor)}';
+        return tr('Today, {date}', {'date': DateFormat('d MMMM').format(v.anchor)});
       }
       return DateFormat('EEEE d MMMM').format(v.anchor);
     }
@@ -156,11 +186,11 @@ class LogPage extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Clear your log?'),
-        content: const Text('This deletes every saved event on this phone. It can\'t be undone.'),
+        title: Text(tr('Clear your log?')),
+        content: Text(tr('This deletes every saved event on this phone. It can\'t be undone.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete all')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Keep'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Delete all'))),
         ],
       ),
     );
@@ -177,11 +207,12 @@ class _SummaryGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tiles = [
-      _Stat(EventType.exercise, 'Exercise reps', '${summary.reps}'),
-      _Stat(EventType.mood, 'Main mood', summary.topMood ?? '—'),
-      _Stat(EventType.touch, 'Head pats', '${summary.pats}'),
-      _Stat(EventType.activity, 'Activities', '${summary.activities}'),
-      if (summary.falls > 0) _Stat(EventType.fall, 'Fall alerts', '${summary.falls}'),
+      _Stat(EventType.exercise, tr('Exercise reps'), '${summary.reps}'),
+      _Stat(EventType.mood, tr('Main mood'),
+          summary.topMood == null ? '—' : shownEventLabel(summary.topMood!)),
+      _Stat(EventType.touch, tr('Head pats'), '${summary.pats}'),
+      _Stat(EventType.activity, tr('Activities'), '${summary.activities}'),
+      if (summary.falls > 0) _Stat(EventType.fall, tr('Fall alerts'), '${summary.falls}'),
     ];
     return GridView.count(
       crossAxisCount: 2,
@@ -288,7 +319,7 @@ class _ActivityChart extends StatelessWidget {
                 String text;
                 if (day) {
                   if (i % 6 != 0) return const SizedBox.shrink();
-                  text = '${i.toString().padLeft(2, '0')}h';
+                  text = tr('{hour}h', {'hour': i.toString().padLeft(2, '0')});
                 } else {
                   text = DateFormat('E').format(view.start.add(Duration(days: i)));
                 }
@@ -304,7 +335,7 @@ class _ActivityChart extends StatelessWidget {
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
             getTooltipItem: (group, _, rod, _) => BarTooltipItem(
-              '${rod.toY.toInt()} events',
+              tr('{n} events', {'n': rod.toY.toInt()}),
               const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
             ),
           ),
@@ -356,7 +387,7 @@ class _Legend extends StatelessWidget {
                 decoration: BoxDecoration(color: t.color, borderRadius: BorderRadius.circular(4)),
               ),
               const SizedBox(width: 6),
-              Text(t.label, style: const TextStyle(fontSize: 15)),
+              Text(t.displayName, style: const TextStyle(fontSize: 15)),
             ],
           ),
       ],
@@ -422,7 +453,7 @@ class _MoodChart extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text('${e.key}  ${(e.value * 100 / total).round()}%',
+                            child: Text('${shownEventLabel(e.key)}  ${(e.value * 100 / total).round()}%',
                                 style: const TextStyle(fontSize: 18)),
                           ),
                         ],
@@ -461,7 +492,7 @@ class _Timeline extends StatelessWidget {
             if (events.length > shown.length)
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text('+ ${events.length - shown.length} older events',
+                child: Text(tr('+ {n} older events', {'n': events.length - shown.length}),
                     style: theme.textTheme.bodyMedium),
               ),
           ],
@@ -519,9 +550,10 @@ class _TimelineRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(event.label, style: theme.textTheme.titleMedium),
+                  Text(shownEventLabel(event.label), style: theme.textTheme.titleMedium),
                   Text(
-                    '${event.type.label} · ${(event.confidence * 100).round()}% sure',
+                    tr('{type} · {percent}% sure',
+                        {'type': event.type.displayName, 'percent': (event.confidence * 100).round()}),
                     style: theme.textTheme.bodySmall
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
@@ -548,10 +580,10 @@ class _EmptyLog extends StatelessWidget {
           children: [
             const EggMascot(mood: EggMood.sleepy, size: 80),
             const SizedBox(height: 12),
-            Text('Nothing here yet', style: theme.textTheme.titleLarge),
+            Text(tr('Nothing here yet'), style: theme.textTheme.titleLarge),
             const SizedBox(height: 6),
             Text(
-              'Exercise, play a game or pat the robot — it all shows up here.',
+              tr('Exercise, play a game or pat the robot — it all shows up here.'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),

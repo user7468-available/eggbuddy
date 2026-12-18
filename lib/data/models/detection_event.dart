@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../core/i18n.dart';
+
 /// Kinds of things the app records in the daily log.
 enum EventType {
   fall('Fall alert'),
@@ -10,7 +12,19 @@ enum EventType {
   activity('Activity');
 
   const EventType(this.label);
+
+  /// English name, kept as is where it is stored.
   final String label;
+
+  /// Name shown to the user, in the current language.
+  String get displayName => switch (this) {
+        EventType.fall => tr('Fall alert'),
+        EventType.exercise => tr('Exercise'),
+        EventType.mood => tr('Mood'),
+        EventType.gesture => tr('Gesture'),
+        EventType.touch => tr('Robot touch'),
+        EventType.activity => tr('Activity'),
+      };
 
   static EventType fromName(String s) =>
       EventType.values.firstWhere((e) => e.name == s, orElse: () => EventType.activity);

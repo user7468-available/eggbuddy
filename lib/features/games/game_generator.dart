@@ -85,7 +85,7 @@ class GameGenerator {
           answer: q.answer,
           explain: switch (kind) {
             // English sayings have a space before the missing end; Thai
-            // and Chinese do not.
+            // do not.
             'saying' => tr('"{saying}."', {
                 'saying': '${q.question.replaceAll(' …', '').replaceAll('…', '')}'
                     '${appLanguage == AppLanguage.en ? ' ' : ''}${q.answer}'
@@ -232,8 +232,7 @@ class GameGenerator {
     final one = 5 * (4 + _r.nextInt(30)); // 20 .. 165
     final two = 5 * (4 + _r.nextInt(30));
     return _numberRound(
-      tr('You buy rice for {one} baht and fruit for {two} baht.\n'
-          'You pay with a 500 baht note.\nHow much change do you get?',
+      tr('You buy rice for {one} baht and fruit for {two} baht.\nYou pay with a 500 baht note.\nHow much change do you get?',
           {'one': one, 'two': two}),
       500 - one - two,
       d,

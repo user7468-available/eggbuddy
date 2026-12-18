@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/decor.dart';
 import '../../core/widgets/egg_mascot.dart';
@@ -39,16 +40,16 @@ class ActivitiesPage extends ConsumerWidget {
     final progress = ref.watch(gameProgressProvider);
 
     return PageScaffold(
-      title: 'Play',
+      title: tr('Play'),
       header: GradientHeader(
-        title: 'Let\'s play',
-        subtitle: p?.greeting ?? 'Picking something nice for you…',
+        title: tr('Let\'s play'),
+        subtitle: p?.greeting ?? tr('Picking something nice for you…'),
         accent: EggColors.activities,
         mood: plan.isLoading ? EggMood.neutral : EggMood.happy,
         trailing: p == null
             ? null
             : StatusPill(
-                label: p.source == ActivitySource.ai ? 'Picked by Gemini AI' : 'Offline picks',
+                label: p.source == ActivitySource.ai ? tr('Picked by Gemini AI') : tr('Offline picks'),
                 icon: p.source == ActivitySource.ai
                     ? Icons.auto_awesome_rounded
                     : Icons.cloud_off_rounded,
@@ -75,10 +76,10 @@ class ActivitiesPage extends ConsumerWidget {
         ],
         Row(
           children: [
-            const Expanded(child: SectionTitle('Picked for you', color: EggColors.activities)),
+            Expanded(child: SectionTitle(tr('Picked for you'), color: EggColors.activities)),
             IconButton.filledTonal(
               iconSize: 28,
-              tooltip: 'New ideas',
+              tooltip: tr('New ideas'),
               onPressed: plan.isLoading ? null : ctrl.refresh,
               icon: plan.isLoading
                   ? const SizedBox(
@@ -104,13 +105,13 @@ class ActivitiesPage extends ConsumerWidget {
         const SizedBox(height: 10),
         Row(
           children: [
-            const Expanded(
-                child: SectionTitle('Brain games', color: EggColors.activities)),
+            Expanded(
+                child: SectionTitle(tr('Brain games'), color: EggColors.activities)),
             TextButton.icon(
               key: const Key('reset-games'),
               onPressed: () => confirmResetGames(context, ref),
               icon: const Icon(Icons.restart_alt_rounded),
-              label: const Text('Reset progress'),
+              label: Text(tr('Reset progress')),
             ),
           ],
         ),
@@ -128,7 +129,7 @@ class ActivitiesPage extends ConsumerWidget {
           itemBuilder: (_, i) => _GameCard(game: GameId.values[i]),
         ),
         const SizedBox(height: 20),
-        const SectionTitle('Talk and move', color: EggColors.activities),
+        SectionTitle(tr('Talk and move'), color: EggColors.activities),
         GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
@@ -152,19 +153,19 @@ Future<void> confirmResetGames(BuildContext context, WidgetRef ref) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Start the games again?'),
-      content: const Text(
-          'All stars and levels go back to the start. This can\'t be undone.',
+      title: Text(tr('Start the games again?')),
+      content: Text(
+          tr('All stars and levels go back to the start. This can\'t be undone.'),
           style: TextStyle(fontSize: 18)),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel')),
+            child: Text(tr('Cancel'))),
         FilledButton(
           style: FilledButton.styleFrom(
               backgroundColor: scheme.error, foregroundColor: scheme.onError),
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Reset'),
+          child: Text(tr('Reset')),
         ),
       ],
     ),
@@ -173,7 +174,7 @@ Future<void> confirmResetGames(BuildContext context, WidgetRef ref) async {
     await ref.read(gameProgressProvider.notifier).resetAll();
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Games reset. Have fun!')));
+          SnackBar(content: Text(tr('Games reset. Have fun!'))));
     }
   }
 }
@@ -188,7 +189,7 @@ class _ActivityTile extends StatelessWidget {
       icon: activity.kind.icon,
       color: activity.kind.color,
       title: activity.title,
-      subtitle: '${activity.kind.label} · ${activity.intro}',
+      subtitle: '${activity.kind.displayName} · ${activity.intro}',
       onTap: () => openActivity(context, activity),
     );
   }
@@ -228,9 +229,9 @@ class _QuickPick extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Text(
                   switch (kind) {
-                    ActivityKind.question => 'Question',
-                    ActivityKind.memory => 'Memory',
-                    ActivityKind.exercise => 'Exercise',
+                    ActivityKind.question => tr('Question'),
+                    ActivityKind.memory => tr('Memory'),
+                    ActivityKind.exercise => tr('Exercise'),
                   },
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
@@ -258,7 +259,8 @@ class _GameCard extends ConsumerWidget {
     final theme = Theme.of(context);
     return Semantics(
       button: true,
-      label: '${game.label}, ${d.label} level ${progress.currentLevel(game, d)}',
+      label: tr('{game}, {difficulty} level {level}',
+          {'game': game.label, 'difficulty': d.label, 'level': progress.currentLevel(game, d)}),
       excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
@@ -288,7 +290,10 @@ class _GameCard extends ConsumerWidget {
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.15)),
                 const SizedBox(height: 2),
                 Text(
-                  played ? '${d.label} · Level ${progress.currentLevel(game, d)}' : 'New',
+                  played
+                      ? tr('{difficulty} · Level {level}',
+                          {'difficulty': d.label, 'level': progress.currentLevel(game, d)})
+                      : tr('New'),
                   style: theme.textTheme.bodyMedium
                       ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
@@ -317,8 +322,8 @@ class _ContinueTile extends StatelessWidget {
     return FeatureTile(
       icon: game.icon,
       color: game.color,
-      title: 'Continue: ${game.label}',
-      subtitle: '${d.label} · Level $level',
+      title: tr('Continue: {game}', {'game': game.label}),
+      subtitle: tr('{difficulty} · Level {level}', {'difficulty': d.label, 'level': level}),
       onTap: () => openGame(context, game, d, level),
     );
   }

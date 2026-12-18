@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/i18n.dart';
 import '../../data/providers.dart';
 
 /// Splits a multipart MJPEG byte stream into individual JPEG frames by
@@ -129,7 +130,7 @@ class EspCamController extends Notifier<CamState> {
     final uri = Uri.tryParse(state.url);
     if (uri == null || !uri.hasScheme) {
       state = state.copyWith(
-          status: CamStatus.error, error: () => 'That camera address looks wrong.');
+          status: CamStatus.error, error: () => tr('That camera address looks wrong.'));
       return;
     }
     state = state.copyWith(status: CamStatus.connecting, error: () => null);
@@ -183,7 +184,7 @@ class EspCamController extends Notifier<CamState> {
     state = state.copyWith(
       status: CamStatus.error,
       error: () =>
-          'Cannot reach the camera. Check it is on and the phone is on the same Wi-Fi.',
+          tr('Cannot reach the camera. Check it is on and the phone is on the same Wi-Fi.'),
     );
   }
 

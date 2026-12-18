@@ -5,6 +5,8 @@
 /// once the last Hard level is passed.
 library;
 
+import '../../core/i18n.dart';
+
 const levelsPerDifficulty = 5;
 
 enum GameId {
@@ -20,9 +22,41 @@ enum GameId {
   scramble('Word scramble', 'Find the word in the mixed-up letters.'),
   colours('Colour sequence', 'Watch the colours light up, then copy them.');
 
-  const GameId(this.label, this.blurb);
-  final String label;
-  final String blurb;
+  const GameId(this.englishLabel, this.englishBlurb);
+
+  /// English name, for the saved daily log.
+  final String englishLabel;
+  final String englishBlurb;
+
+  /// Name shown on screen, in the current language.
+  String get label => switch (this) {
+        GameId.tapOrder => tr('Tap in order'),
+        GameId.quiz => tr('Quiz'),
+        GameId.pairs => tr('Match pairs'),
+        GameId.oddOneOut => tr('Odd one out'),
+        GameId.math => tr('Quick math'),
+        GameId.saying => tr('Finish the saying'),
+        GameId.memory => tr('Memory words'),
+        GameId.opposites => tr('Opposites'),
+        GameId.sequence => tr('What comes next?'),
+        GameId.scramble => tr('Word scramble'),
+        GameId.colours => tr('Colour sequence'),
+      };
+
+  /// One-line description, in the current language.
+  String get blurb => switch (this) {
+        GameId.tapOrder => tr('Tap the numbers 1, 2, 3… in order.'),
+        GameId.quiz => tr('Pick the right answer.'),
+        GameId.pairs => tr('Flip two cards to find a pair.'),
+        GameId.oddOneOut => tr('Find the one that does not belong.'),
+        GameId.math => tr('Easy sums, no rush.'),
+        GameId.saying => tr('Complete the well-known saying.'),
+        GameId.memory => tr('Remember the words, then pick them out.'),
+        GameId.opposites => tr('Find the word that means the opposite.'),
+        GameId.sequence => tr('Spot the pattern.'),
+        GameId.scramble => tr('Find the word in the mixed-up letters.'),
+        GameId.colours => tr('Watch the colours light up, then copy them.'),
+      };
 
   static GameId? tryParse(String? s) {
     for (final g in GameId.values) {
@@ -38,8 +72,18 @@ enum Difficulty {
   hard('Hard'),
   expert('Expert');
 
-  const Difficulty(this.label);
-  final String label;
+  const Difficulty(this.englishLabel);
+
+  /// English name, for the saved daily log.
+  final String englishLabel;
+
+  /// Name shown on screen, in the current language.
+  String get label => switch (this) {
+        Difficulty.easy => tr('Easy'),
+        Difficulty.medium => tr('Medium'),
+        Difficulty.hard => tr('Hard'),
+        Difficulty.expert => tr('Expert'),
+      };
 
   Difficulty? get easier => index == 0 ? null : Difficulty.values[index - 1];
   Difficulty? get harder =>

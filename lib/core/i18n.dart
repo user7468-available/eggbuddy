@@ -7,13 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/providers.dart';
 import 'i18n/strings_th.dart';
-import 'i18n/strings_zh.dart';
 
 /// The languages EggBuddy can show and speak.
 enum AppLanguage {
   en('English', 'en', 'en-US'),
-  th('ไทย', 'th', 'th-TH'),
-  zh('中文', 'zh', 'zh-CN');
+  th('ไทย', 'th', 'th-TH');
 
   const AppLanguage(this.label, this.code, this.ttsLocale);
 
@@ -24,15 +22,11 @@ enum AppLanguage {
   /// Phone text-to-speech language.
   final String ttsLocale;
 
-  Locale get locale => switch (this) {
-        AppLanguage.zh => const Locale('zh', 'CN'),
-        _ => Locale(code),
-      };
+  Locale get locale => Locale(code);
 
   /// The phone's language if EggBuddy has it, else English.
   static AppLanguage fromLocale(Locale? l) => switch (l?.languageCode) {
         'th' => AppLanguage.th,
-        'zh' => AppLanguage.zh,
         _ => AppLanguage.en,
       };
 }
@@ -44,14 +38,13 @@ AppLanguage appLanguage = AppLanguage.en;
 /// Translation tables, keyed by the English text.
 const Map<AppLanguage, Map<String, String>> translations = {
   AppLanguage.th: stringsTh,
-  AppLanguage.zh: stringsZh,
 };
 
 /// Translates [en] into the current language. Placeholders like `{n}` are
 /// filled from [args]; untranslated text falls back to English.
 ///
 /// Always pass a plain string literal as [en]: a test checks that every
-/// `tr('…')` in the app has a Thai and a Chinese translation.
+/// tr() call in the app has a Thai translation.
 String tr(String en, [Map<String, Object?> args = const {}]) {
   var s = appLanguage == AppLanguage.en ? en : (translations[appLanguage]?[en] ?? en);
   for (final e in args.entries) {
@@ -85,7 +78,7 @@ class LanguageController extends Notifier<AppLanguage> {
 
   static void _apply(AppLanguage lang) {
     appLanguage = lang;
-    Intl.defaultLocale = lang == AppLanguage.zh ? 'zh_CN' : lang.code;
+    Intl.defaultLocale = lang.code;
     // Month and day names for dates in the log.
     initializeDateFormatting(Intl.defaultLocale);
   }

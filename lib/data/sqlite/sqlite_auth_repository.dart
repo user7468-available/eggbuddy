@@ -5,6 +5,7 @@ import '../db/app_database.dart';
 import '../models/app_user.dart';
 import '../repositories/auth_repository.dart';
 import '../security/password_hasher.dart';
+import '../../core/i18n.dart';
 
 class SqliteAuthRepository implements AuthRepository {
   SqliteAuthRepository(this._db, this._prefs);
@@ -24,7 +25,7 @@ class SqliteAuthRepository implements AuthRepository {
     final existing = await _db.db
         .query('users', where: 'username = ?', whereArgs: [name], limit: 1);
     if (existing.isNotEmpty) {
-      throw const AuthException('That username is already taken.');
+      throw AuthException(tr('That username is already taken.'));
     }
     final hash = await PasswordHasher.hash(password);
     final now = DateTime.now();
@@ -44,7 +45,7 @@ class SqliteAuthRepository implements AuthRepository {
       );
     } on DatabaseException catch (e) {
       if (e.isUniqueConstraintError()) {
-        throw const AuthException('That username is already taken.');
+        throw AuthException(tr('That username is already taken.'));
       }
       rethrow;
     }
@@ -60,7 +61,7 @@ class SqliteAuthRepository implements AuthRepository {
         whereArgs: [username.trim().toLowerCase()],
         limit: 1);
     // Same message for unknown user and wrong password.
-    const fail = AuthException('Wrong username or password.');
+    final fail = AuthException(tr('Wrong username or password.'));
     if (rows.isEmpty) {
       // Burn similar time to avoid revealing which usernames exist.
       await PasswordHasher.hash(password);

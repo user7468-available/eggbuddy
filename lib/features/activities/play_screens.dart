@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/speech.dart';
 import '../../core/widgets/decor.dart';
 import '../../core/widgets/egg_mascot.dart';
@@ -33,11 +34,11 @@ class _PlayScaffold extends StatelessWidget {
         toolbarHeight: 72,
         leading: IconButton(
           iconSize: 32,
-          tooltip: 'Back',
+          tooltip: tr('Back'),
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(activity.kind.label),
+        title: Text(activity.kind.displayName),
       ),
       body: WarmBackground(
         accent: activity.kind.color,
@@ -74,6 +75,9 @@ class QuestionScreen extends ConsumerStatefulWidget {
 }
 
 class _QuestionScreenState extends ConsumerState<QuestionScreen> {
+  // Read once: ref cannot be used in dispose().
+  late final Speech _speech;
+
   final _answer = TextEditingController();
   String? _reply;
   bool _thinking = false;
@@ -82,13 +86,14 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
   @override
   void initState() {
     super.initState();
+    _speech = ref.read(speechProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) => _read());
   }
 
   @override
   void dispose() {
     _answer.dispose();
-    ref.read(speechProvider.notifier).stop();
+    _speech.stop();
     super.dispose();
   }
 
@@ -103,7 +108,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
     if (!mounted) return;
     setState(() {
       _thinking = false;
-      _reply = reply ?? 'Thank you for sharing that with me!';
+      _reply = reply ?? tr('Thank you for sharing that with me!');
     });
     ref.read(speechProvider.notifier).say(_reply!);
   }
@@ -138,13 +143,13 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
                     OutlinedButton.icon(
                       onPressed: _read,
                       icon: const Icon(Icons.volume_up_rounded),
-                      label: const Text('Read aloud'),
+                      label: Text(tr('Read aloud')),
                     ),
                     if (a.hint != null)
                       OutlinedButton.icon(
                         onPressed: () => setState(() => _showHint = !_showHint),
                         icon: const Icon(Icons.lightbulb_rounded),
-                        label: Text(_showHint ? 'Hide hint' : 'Hint'),
+                        label: Text(_showHint ? tr('Hide hint') : tr('Hint')),
                       ),
                   ],
                 ),
@@ -157,7 +162,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        Text('Say your answer out loud, or type it here:',
+        Text(tr('Say your answer out loud, or type it here:'),
             style: theme.textTheme.titleMedium),
         const SizedBox(height: 10),
         TextField(
@@ -166,7 +171,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
           maxLines: 5,
           style: const TextStyle(fontSize: 20),
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(hintText: 'My answer…'),
+          decoration: InputDecoration(hintText: tr('My answer…')),
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
@@ -174,7 +179,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
           icon: _thinking
               ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3))
               : const Icon(Icons.send_rounded),
-          label: const Text('Tell EggBuddy'),
+          label: Text(tr('Tell EggBuddy')),
         ),
         if (_reply != null) ...[
           const SizedBox(height: 18),
@@ -199,7 +204,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen> {
           style: FilledButton.styleFrom(backgroundColor: a.kind.color),
           onPressed: _done,
           icon: const Icon(Icons.check_circle_rounded, size: 30),
-          label: const Text('Done'),
+          label: Text(tr('Done')),
         ),
       ],
     );
@@ -219,6 +224,9 @@ class MemoryScreen extends ConsumerStatefulWidget {
 }
 
 class _MemoryScreenState extends ConsumerState<MemoryScreen> {
+  // Read once: ref cannot be used in dispose().
+  late final Speech _speech;
+
   _MemoryPhase _phase = _MemoryPhase.ready;
   late final List<String> _options;
   final _picked = <String>{};
@@ -231,13 +239,14 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
   @override
   void initState() {
     super.initState();
+    _speech = ref.read(speechProvider.notifier);
     _options = [...widget.activity.words, ...widget.activity.distractors]..shuffle(Random());
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    ref.read(speechProvider.notifier).stop();
+    _speech.stop();
     super.dispose();
   }
 
@@ -247,14 +256,14 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
       _left = _studySeconds;
     });
     ref.read(speechProvider.notifier).say(
-        'Remember these words: ${widget.activity.words.join(', ')}');
+        tr('Remember these words: {words}', {'words': widget.activity.words.join(', ')}));
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
       setState(() => _left--);
       if (_left <= 0) {
         t.cancel();
         setState(() => _phase = _MemoryPhase.recall);
-        ref.read(speechProvider.notifier).say('Now tap the words you remember.');
+        ref.read(speechProvider.notifier).say(tr('Now tap the words you remember.'));
       }
     });
   }
@@ -270,8 +279,8 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
     });
     final speech = ref.read(speechProvider.notifier);
     speech.say(score >= 80
-        ? 'Wonderful! You remembered $right words.'
-        : 'Good try! You remembered $right words.');
+        ? tr('Wonderful! You remembered {n} words.', {'n': right})
+        : tr('Good try! You remembered {n} words.', {'n': right}));
     if (score >= 50) {
       ref.read(robotControllerProvider.notifier).send(RobotCommand.wiggle);
     }
@@ -288,15 +297,16 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
 
     final body = switch (_phase) {
       _MemoryPhase.ready => <Widget>[
-          Text('I will show you ${a.words.length} words for $_studySeconds seconds. '
-              'Then you pick them out from a list.',
+          Text(
+              tr('I will show you {n} words for {seconds} seconds. Then you pick them out from a list.',
+                  {'n': a.words.length, 'seconds': _studySeconds}),
               style: theme.textTheme.bodyLarge),
           const SizedBox(height: 22),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: c),
             onPressed: _startStudy,
             icon: const Icon(Icons.play_arrow_rounded, size: 30),
-            label: const Text('I\'m ready'),
+            label: Text(tr('I\'m ready')),
           ),
         ],
       _MemoryPhase.study => <Widget>[
@@ -322,7 +332,7 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
             ),
         ],
       _MemoryPhase.recall => <Widget>[
-          Text('Tap the words you saw:', style: theme.textTheme.titleLarge),
+          Text(tr('Tap the words you saw:'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 14),
           Wrap(
             spacing: 12,
@@ -357,7 +367,7 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
             style: FilledButton.styleFrom(backgroundColor: c),
             onPressed: _picked.isEmpty ? null : _check,
             icon: const Icon(Icons.check_rounded, size: 30),
-            label: const Text('Check my answers'),
+            label: Text(tr('Check my answers')),
           ),
         ],
       _MemoryPhase.result => <Widget>[
@@ -392,7 +402,7 @@ class _MemoryScreenState extends ConsumerState<MemoryScreen> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: c),
             onPressed: () => Navigator.pop(context),
-            child: const Text('Finish'),
+            child: Text(tr('Finish')),
           ),
         ],
     };
@@ -425,6 +435,15 @@ class ExerciseScreen extends ConsumerStatefulWidget {
 }
 
 class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
+  // Read once: ref cannot be used in dispose().
+  late final Speech _speech;
+
+  @override
+  void initState() {
+    super.initState();
+    _speech = ref.read(speechProvider.notifier);
+  }
+
   int _step = -1; // -1 = not started
   int _left = 0;
   bool _paused = false;
@@ -436,7 +455,7 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    ref.read(speechProvider.notifier).stop();
+    _speech.stop();
     super.dispose();
   }
 
@@ -462,7 +481,7 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
   Future<void> _finish() async {
     _timer?.cancel();
     setState(() => _finished = true);
-    ref.read(speechProvider.notifier).say('All done. Well done!');
+    ref.read(speechProvider.notifier).say(tr('All done. Well done!'));
     ref.read(robotControllerProvider.notifier).send(RobotCommand.wiggle);
     await ref.read(activitiesProvider.notifier).recordResult(widget.activity, completed: true);
   }
@@ -479,13 +498,13 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
       content = [
         const Center(child: EggMascot(size: 120)),
         const SizedBox(height: 12),
-        Text('All done! Well done.',
+        Text(tr('All done! Well done.'),
             textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
         const SizedBox(height: 22),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: c),
           onPressed: () => Navigator.pop(context),
-          child: const Text('Finish'),
+          child: Text(tr('Finish')),
         ),
       ];
     } else if (_step < 0) {
@@ -499,14 +518,14 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
             ),
             title: Text(_steps[i].text, style: const TextStyle(fontSize: 18)),
-            subtitle: Text('${_steps[i].seconds} seconds'),
+            subtitle: Text(tr('{n} seconds', {'n': _steps[i].seconds})),
           ),
         const SizedBox(height: 18),
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: c),
           onPressed: () => _go(0),
           icon: const Icon(Icons.play_arrow_rounded, size: 30),
-          label: const Text('Start'),
+          label: Text(tr('Start')),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
@@ -517,13 +536,13 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
                 .go(HomeTab.vision);
           },
           icon: const Icon(Icons.visibility_rounded),
-          label: const Text('Count reps with camera'),
+          label: Text(tr('Count reps with camera')),
         ),
       ];
     } else {
       final s = _steps[_step];
       content = [
-        Text('Step ${_step + 1} of $total', style: theme.textTheme.titleMedium),
+        Text(tr('Step {n} of {total}', {'n': _step + 1, 'total': total}), style: theme.textTheme.titleMedium),
         const SizedBox(height: 10),
         ClipRRect(
           borderRadius: BorderRadius.circular(8),
@@ -564,7 +583,7 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
               child: OutlinedButton.icon(
                 onPressed: () => setState(() => _paused = !_paused),
                 icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-                label: Text(_paused ? 'Go on' : 'Pause'),
+                label: Text(_paused ? tr('Go on') : tr('Pause')),
               ),
             ),
             const SizedBox(width: 12),
@@ -573,7 +592,7 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
                 style: FilledButton.styleFrom(backgroundColor: c),
                 onPressed: () => _go(_step + 1),
                 icon: const Icon(Icons.skip_next_rounded),
-                label: Text(_step + 1 == total ? 'Finish' : 'Next'),
+                label: Text(_step + 1 == total ? tr('Finish') : tr('Next')),
               ),
             ),
           ],
@@ -592,7 +611,7 @@ class _ExerciseScreenState extends ConsumerState<ExerciseScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        Text('Stop if anything hurts or you feel dizzy.',
+        Text(tr('Stop if anything hurts or you feel dizzy.'),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       ],

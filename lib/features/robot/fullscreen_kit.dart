@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/orientation_lock.dart';
 import '../../core/theme.dart';
 import 'ble_protocol.dart';
@@ -158,7 +159,7 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
                         child: OverlayButton(
                           key: const Key('exit-fullscreen'),
                           icon: Icons.close_rounded,
-                          label: 'Leave full screen',
+                          label: tr('Leave full screen'),
                           onPressed: () => Navigator.of(context).maybePop(),
                         ),
                       ),
@@ -193,15 +194,15 @@ class _CameraFullScreenState extends State<CameraFullScreen> {
                               ),
                               if (widget.drive) ...[
                                 gap,
-                                const OverlayChip(
-                                  key: Key('turn-to-drive'),
+                                OverlayChip(
+                                  key: const Key('turn-to-drive'),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(Icons.screen_rotation_rounded),
-                                      SizedBox(width: 8),
+                                      const Icon(Icons.screen_rotation_rounded),
+                                      const SizedBox(width: 8),
                                       Flexible(
-                                        child: Text('Turn sideways to drive'),
+                                        child: Text(tr('Turn sideways to drive')),
                                       ),
                                     ],
                                   ),
@@ -437,7 +438,7 @@ class SpeedChip extends ConsumerWidget {
         width: 116,
         child: Row(
           children: [
-            Semantics(label: 'Speed', child: Text('$speed')),
+            Semantics(label: tr('Speed'), child: Text('$speed')),
             Expanded(
               child: SliderTheme(
                 data: SliderTheme.of(context).copyWith(
@@ -475,9 +476,10 @@ class DrivePad extends ConsumerWidget {
     final ctrl = ref.read(robotControllerProvider.notifier);
     final enabled = robot.connected;
 
-    Widget arrow(DriveDirection d, IconData icon, String label) =>
+    Widget arrow(DriveDirection d, IconData icon, String id, String label) =>
         _PadButton(
           icon: icon,
+          id: id,
           label: label,
           enabled: enabled,
           active: robot.driving == d,
@@ -491,10 +493,10 @@ class DrivePad extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!enabled)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 6),
-            child: Text('Robot not connected',
-                style: TextStyle(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(tr('Robot not connected'),
+                style: const TextStyle(
                     color: Colors.white60,
                     fontSize: 12,
                     fontWeight: FontWeight.w700)),
@@ -502,23 +504,26 @@ class DrivePad extends ConsumerWidget {
         Row(mainAxisSize: MainAxisSize.min, children: [
           empty,
           gap,
-          arrow(DriveDirection.forward, Icons.arrow_upward_rounded, 'Forward'),
+          arrow(DriveDirection.forward, Icons.arrow_upward_rounded, 'forward',
+              tr('Move Forward')),
           gap,
           empty,
         ]),
         gap,
         Row(mainAxisSize: MainAxisSize.min, children: [
-          arrow(DriveDirection.left, Icons.arrow_back_rounded, 'Left'),
+          arrow(DriveDirection.left, Icons.arrow_back_rounded, 'left', tr('Move Left')),
           gap,
           _PadStop(onPressed: enabled ? ctrl.stopDrive : null),
           gap,
-          arrow(DriveDirection.right, Icons.arrow_forward_rounded, 'Right'),
+          arrow(DriveDirection.right, Icons.arrow_forward_rounded, 'right',
+              tr('Move Right')),
         ]),
         gap,
         Row(mainAxisSize: MainAxisSize.min, children: [
           empty,
           gap,
-          arrow(DriveDirection.backward, Icons.arrow_downward_rounded, 'Back'),
+          arrow(DriveDirection.backward, Icons.arrow_downward_rounded, 'back',
+              tr('Move Back')),
           gap,
           empty,
         ]),
@@ -530,6 +535,7 @@ class DrivePad extends ConsumerWidget {
 class _PadButton extends StatelessWidget {
   const _PadButton({
     required this.icon,
+    required this.id,
     required this.label,
     required this.enabled,
     required this.active,
@@ -538,6 +544,11 @@ class _PadButton extends StatelessWidget {
   });
 
   final IconData icon;
+
+  /// Fixed English id for the widget key ('forward', 'back'…).
+  final String id;
+
+  /// Screen-reader name, e.g. "Move Forward".
   final String label;
   final bool enabled;
   final bool active;
@@ -550,13 +561,13 @@ class _PadButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      label: 'Move $label',
+      label: label,
       child: GestureDetector(
         onTapDown: enabled ? (_) => onStart() : null,
         onTapUp: enabled ? (_) => onStop() : null,
         onTapCancel: enabled ? onStop : null,
         child: AnimatedContainer(
-          key: Key('pad-${label.toLowerCase()}'),
+          key: Key('pad-$id'),
           duration: const Duration(milliseconds: 120),
           width: DrivePad._size,
           height: DrivePad._size,
@@ -587,7 +598,7 @@ class _PadStop extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      label: 'Stop the robot',
+      label: tr('Stop the robot'),
       child: Material(
         color: enabled
             ? const Color(0xFFE53935).withValues(alpha: 0.9)
@@ -607,7 +618,7 @@ class _PadStop extends StatelessWidget {
             width: DrivePad._size,
             height: DrivePad._size,
             child: Center(
-              child: Text('STOP',
+              child: Text(tr('STOP'),
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: enabled ? 1 : 0.45),
                     fontSize: 9,

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n.dart';
 import '../theme.dart';
 
 /// Facial expressions the egg robot mascot can show.
@@ -57,7 +58,14 @@ class _EggMascotState extends State<EggMascot>
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Egg robot looks ${widget.mood.name}',
+      label: switch (widget.mood) {
+        EggMood.happy => tr('Egg robot looks happy'),
+        EggMood.neutral => tr('Egg robot looks neutral'),
+        EggMood.sleepy => tr('Egg robot looks sleepy'),
+        EggMood.surprised => tr('Egg robot looks surprised'),
+        EggMood.sad => tr('Egg robot looks sad'),
+        EggMood.offline => tr('Egg robot looks offline'),
+      },
       child: AnimatedBuilder(
         animation: _c,
         builder: (context, _) {

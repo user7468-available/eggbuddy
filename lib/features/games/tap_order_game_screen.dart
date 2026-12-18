@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/egg_mascot.dart';
@@ -72,7 +73,7 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
     _order = GameGenerator.tapOrder(widget.difficulty, _board.length);
     _watch.start();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _say('Tap ${_order.first}');
+      if (mounted) _say(tr('Tap {tile}', {'tile': _order.first}));
     });
   }
 
@@ -106,7 +107,7 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
           _moved = true;
           _board.shuffle();
         });
-        _say('The tiles moved! Now find ${_order[_next]}.');
+        _say(tr('The tiles moved! Now find {tile}.', {'tile': _order[_next]}));
       } else {
         _say(_order[_next]);
       }
@@ -122,8 +123,8 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
       if (mounted) setState(() => _flash = null);
     });
     _say(_wrongHere >= _hintAfter
-        ? 'Look for ${_order[_next]}. It is glowing.'
-        : 'Not that one. Look for ${_order[_next]}.');
+        ? tr('Look for {tile}. It is glowing.', {'tile': _order[_next]})
+        : tr('Not that one. Look for {tile}.', {'tile': _order[_next]}));
   }
 
   Future<void> _finish() async {
@@ -146,7 +147,7 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
     final t = _watch.elapsed;
     final m = t.inMinutes;
     final s = t.inSeconds % 60;
-    return m == 0 ? '$s s' : '$m min $s s';
+    return m == 0 ? tr('{s} s', {'s': s}) : tr('{m} min {s} s', {'m': m, 's': s});
   }
 
   @override
@@ -157,7 +158,7 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
         game: game,
         difficulty: widget.difficulty,
         level: widget.level,
-        subtitle: 'All done!',
+        subtitle: tr('All done!'),
         mood: EggMood.happy,
         children: [
           GameResultView(
@@ -165,9 +166,11 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
             difficulty: widget.difficulty,
             level: widget.level,
             stars: _stars,
-            summary: 'All ${_order.length} found · '
-                '${_mistakes == 0 ? 'no wrong taps' : '$_mistakes wrong tap${_mistakes == 1 ? '' : 's'}'}'
-                '\nTook $_time',
+            summary: '${switch (_mistakes) {
+              0 => tr('All {n} found · no wrong taps', {'n': _order.length}),
+              1 => tr('All {n} found · 1 wrong tap', {'n': _order.length}),
+              _ => tr('All {n} found · {m} wrong taps', {'n': _order.length, 'm': _mistakes}),
+            }}\n${tr('Took {time}', {'time': _time})}',
             suggestion: _suggestion,
           ),
         ],
@@ -182,11 +185,11 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
     final hard = widget.difficulty.isAdvanced;
     final message = _flash != null || _wrongHere > 0
         ? (_wrongHere >= _hintAfter
-            ? 'Look for $target (it is glowing)'
-            : 'Not that one. Look for $target')
+            ? tr('Look for {tile} (it is glowing)', {'tile': target})
+            : tr('Not that one. Look for {tile}', {'tile': target}))
         : _next == 0
-            ? 'Find the first one'
-            : '$_next of ${_order.length} done · Nice and steady!';
+            ? tr('Find the first one')
+            : tr('{n} of {total} done · Nice and steady!', {'n': _next, 'total': _order.length});
 
     return GameScaffold(
       game: game,
@@ -194,16 +197,16 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
       level: widget.level,
       subtitle: widget.difficulty == Difficulty.expert
           ? (_moved
-                ? 'The tiles moved! Keep going.'
-                : '1, A, 2, B… tiles move half way!')
+                ? tr('The tiles moved! Keep going.')
+                : tr('1, A, 2, B… tiles move half way!'))
           : hard
-          ? 'Number, letter: 1, A, 2, B, 3…'
-          : 'Tap 1, 2, 3… in order',
+          ? tr('Number, letter: 1, A, 2, B, 3…')
+          : tr('Tap 1, 2, 3… in order'),
       mood: _wrongHere > 0 ? EggMood.surprised : EggMood.happy,
       children: [
         Semantics(
           liveRegion: true,
-          label: 'Tap $target',
+          label: tr('Tap {tile}', {'tile': target}),
           excludeSemantics: true,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -213,7 +216,7 @@ class _TapOrderGameScreenState extends ConsumerState<TapOrderGameScreen> {
             ),
             child: Row(
               children: [
-                Text(_next == 0 ? 'Start with' : 'Tap',
+                Text(_next == 0 ? tr('Start with') : tr('Tap'),
                     style: theme.textTheme.titleLarge
                         ?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(width: 12),
@@ -320,7 +323,7 @@ class _Tile extends StatelessWidget {
     }
     return Semantics(
       button: true,
-      label: done ? '$label, done' : label,
+      label: done ? tr('{tile}, done', {'tile': label}) : label,
       excludeSemantics: true,
       child: GestureDetector(
         key: Key('tile-$label'),

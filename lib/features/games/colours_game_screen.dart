@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/speech.dart';
 import '../../core/widgets/egg_mascot.dart';
 import 'game_generator.dart';
@@ -31,12 +32,23 @@ class ColoursGameScreen extends ConsumerStatefulWidget {
 }
 
 class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
+  // Read once: ref cannot be used in dispose().
+  late final Speech _speech;
+
   static const _pads = [
-    (name: 'Red', color: Color(0xFFE53935)),
-    (name: 'Blue', color: Color(0xFF1E88E5)),
-    (name: 'Green', color: Color(0xFF43A047)),
-    (name: 'Yellow', color: Color(0xFFFDD835)),
+    Color(0xFFE53935),
+    Color(0xFF1E88E5),
+    Color(0xFF43A047),
+    Color(0xFFFDD835),
   ];
+
+  /// Shown on the pad and spoken, in the current language.
+  static String _name(int pad) => switch (pad) {
+        0 => tr('Red'),
+        1 => tr('Blue'),
+        2 => tr('Green'),
+        _ => tr('Yellow'),
+      };
 
   late final GameGenerator _gen;
   List<int> _seq = const [];
@@ -61,13 +73,14 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
   @override
   void initState() {
     super.initState();
+    _speech = ref.read(speechProvider.notifier);
     _gen = widget.generator ?? GameGenerator();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    ref.read(speechProvider.notifier).stop();
+    _speech.stop();
     super.dispose();
   }
 
@@ -90,11 +103,11 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
         _lit = null;
         _step = _Step.copy;
       });
-      ref.read(speechProvider.notifier).say('Your turn.');
+      ref.read(speechProvider.notifier).say(tr('Your turn.'));
       return;
     }
     setState(() => _lit = _seq[i]);
-    ref.read(speechProvider.notifier).say(_pads[_seq[i]].name);
+    ref.read(speechProvider.notifier).say(_name(_seq[i]));
     _timer = Timer(_beat, () {
       if (!mounted) return;
       setState(() => _lit = null);
@@ -127,7 +140,7 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
       _lastRight = right;
       _step = _Step.feedback;
     });
-    ref.read(speechProvider.notifier).say(right ? 'Correct!' : 'Not quite.');
+    ref.read(speechProvider.notifier).say(right ? tr('Correct!') : tr('Not quite.'));
   }
 
   Future<void> _next() async {
@@ -162,7 +175,7 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
         game: GameId.colours,
         difficulty: widget.difficulty,
         level: widget.level,
-        subtitle: 'All done!',
+        subtitle: tr('All done!'),
         mood: _stars >= 1 ? EggMood.happy : EggMood.neutral,
         children: [
           GameResultView(
@@ -170,7 +183,7 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
             difficulty: widget.difficulty,
             level: widget.level,
             stars: _stars,
-            summary: '$_correct of $total rounds right',
+            summary: tr('{n} of {total} rounds right', {'n': _correct, 'total': total}),
             suggestion: _suggestion,
           ),
         ],
@@ -179,12 +192,13 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
 
     final length = GameGenerator.coloursFor(widget.difficulty, widget.level);
     final status = switch (_step) {
-      _Step.ready => 'Watch $length colours light up, then tap them in the same order.',
-      _Step.watch => 'Watch carefully…',
-      _Step.copy => 'Your turn: tap ${_seq.length - _tapped} more',
+      _Step.ready =>
+        tr('Watch {n} colours light up, then tap them in the same order.', {'n': length}),
+      _Step.watch => tr('Watch carefully…'),
+      _Step.copy => tr('Your turn: tap {n} more', {'n': _seq.length - _tapped}),
       _Step.feedback => _lastRight
-          ? 'Correct! Well done.'
-          : 'Not quite. It was: ${_seq.map((i) => _pads[i].name).join(', ')}.',
+          ? tr('Correct! Well done.')
+          : tr('Not quite. It was: {colours}.', {'colours': _seq.map(_name).join(', ')}),
       _Step.result => '',
     };
 
@@ -192,7 +206,7 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
       game: GameId.colours,
       difficulty: widget.difficulty,
       level: widget.level,
-      subtitle: 'Round ${_round + 1} of $total',
+      subtitle: tr('Round {n} of {total}', {'n': _round + 1, 'total': total}),
       mood: _step == _Step.watch ? EggMood.surprised : EggMood.happy,
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
@@ -203,14 +217,14 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
               style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
               onPressed: _startRound,
               icon: const Icon(Icons.play_arrow_rounded, size: 30),
-              label: const Text('Start'),
+              label: Text(tr('Start')),
             ),
           if (_step == _Step.feedback)
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
               onPressed: _next,
               icon: Icon(_round + 1 < total ? Icons.arrow_forward_rounded : Icons.star_rounded),
-              label: Text(_round + 1 < total ? 'Next round' : 'See my stars'),
+              label: Text(_round + 1 < total ? tr('Next round') : tr('See my stars')),
             ),
           if (_step == _Step.copy)
             OutlinedButton.icon(
@@ -221,7 +235,7 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
                 _play(0);
               },
               icon: const Icon(Icons.replay_rounded),
-              label: const Text('Show me again'),
+              label: Text(tr('Show me again')),
             ),
         ],
       ),
@@ -252,15 +266,15 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
                 button: true,
                 excludeSemantics: true,
                 onTap: () => _tap(i),
-                label: _pads[i].name,
+                label: _name(i),
                 child: GestureDetector(
                   onTap: () => _tap(i),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 120),
                     decoration: BoxDecoration(
                       color: _lit == i
-                          ? Color.lerp(_pads[i].color, Colors.white, 0.45)
-                          : _pads[i].color.withValues(alpha: _step == _Step.copy ? 1 : 0.75),
+                          ? Color.lerp(_pads[i], Colors.white, 0.45)
+                          : _pads[i].withValues(alpha: _step == _Step.copy ? 1 : 0.75),
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(
                         color: _lit == i ? Colors.white : Colors.transparent,
@@ -269,12 +283,12 @@ class _ColoursGameScreenState extends ConsumerState<ColoursGameScreen> {
                       boxShadow: [
                         if (_lit == i)
                           BoxShadow(
-                              color: _pads[i].color.withValues(alpha: 0.8), blurRadius: 24),
+                              color: _pads[i].withValues(alpha: 0.8), blurRadius: 24),
                       ],
                     ),
                     child: Center(
                       child: Text(
-                        _pads[i].name,
+                        _name(i),
                         style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w900,

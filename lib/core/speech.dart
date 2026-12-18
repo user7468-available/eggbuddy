@@ -59,6 +59,9 @@ final voiceLibraryProvider = FutureProvider<VoiceLibrary>((ref) => VoiceLibrary.
 /// What the "Test voice" button says.
 const narratorTestLine = 'Hello! I am your EggBuddy narrator.';
 
+/// [narratorTestLine] in the app's language.
+String narratorTestText() => tr('Hello! I am your EggBuddy narrator.');
+
 /// Phone voice names that are known to be male or female, for phones that
 /// do not say. Android Google voices use short codes; iOS uses names.
 const _maleHints = ['iom', 'iol', 'tpd', 'daniel', 'alex', 'fred', 'aaron', 'arthur', 'gordon', 'rishi', 'oliver'];

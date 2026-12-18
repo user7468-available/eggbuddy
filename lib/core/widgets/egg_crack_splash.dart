@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n.dart';
 import '../theme.dart';
 
 /// Loading screen: an egg wobbles, a crack runs across its shell, the top
@@ -75,13 +76,13 @@ class _EggCrackSplashState extends State<EggCrackSplash>
                 ),
                 const SizedBox(height: 18),
                 Semantics(
-                  label: 'EggBuddy is hatching',
+                  label: tr('EggBuddy is hatching'),
                   child: ExcludeSemantics(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'EggBuddy is hatching',
+                          tr('EggBuddy is hatching'),
                           style: theme.textTheme.titleLarge?.copyWith(
                             color: theme.colorScheme.onSurface,
                           ),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/decor.dart';
 import '../../core/widgets/egg_mascot.dart';
@@ -86,7 +87,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Your friendly robot companion',
+                      tr('Your friendly robot companion'),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleMedium
                           ?.copyWith(color: scheme.onSurfaceVariant),
@@ -107,16 +108,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       fontSize: 18,
                                       fontWeight: FontWeight.w700),
                                 ),
-                                segments: const [
+                                segments: [
                                   ButtonSegment(
                                     value: false,
-                                    label: Text('Sign in'),
-                                    icon: Icon(Icons.login_rounded),
+                                    label: Text(tr('Sign in')),
+                                    icon: const Icon(Icons.login_rounded),
                                   ),
                                   ButtonSegment(
                                     value: true,
-                                    label: Text('New account'),
-                                    icon: Icon(Icons.person_add_alt_1_rounded),
+                                    label: Text(tr('New account')),
+                                    icon: const Icon(Icons.person_add_alt_1_rounded),
                                   ),
                                 ],
                                 selected: {_register},
@@ -129,9 +130,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               TextFormField(
                                 controller: _username,
                                 style: const TextStyle(fontSize: 20),
-                                decoration: const InputDecoration(
-                                  labelText: 'Username',
-                                  prefixIcon: Icon(Icons.person_rounded),
+                                decoration: InputDecoration(
+                                  labelText: tr('Username'),
+                                  prefixIcon: const Icon(Icons.person_rounded),
                                 ),
                                 textInputAction: TextInputAction.next,
                                 autofillHints: const [AutofillHints.username],
@@ -142,9 +143,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 TextFormField(
                                   controller: _name,
                                   style: const TextStyle(fontSize: 20),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Your name',
-                                    prefixIcon: Icon(Icons.badge_rounded),
+                                  decoration: InputDecoration(
+                                    labelText: tr('Your name'),
+                                    prefixIcon: const Icon(Icons.badge_rounded),
                                   ),
                                   textCapitalization:
                                       TextCapitalization.words,
@@ -158,13 +159,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 style: const TextStyle(fontSize: 20),
                                 obscureText: !_showPassword,
                                 decoration: InputDecoration(
-                                  labelText: 'Password',
+                                  labelText: tr('Password'),
                                   prefixIcon: const Icon(Icons.lock_rounded),
                                   suffixIcon: IconButton(
                                     iconSize: 28,
                                     tooltip: _showPassword
-                                        ? 'Hide password'
-                                        : 'Show password',
+                                        ? tr('Hide password')
+                                        : tr('Show password'),
                                     icon: Icon(_showPassword
                                         ? Icons.visibility_off_rounded
                                         : Icons.visibility_rounded),
@@ -217,7 +218,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         ? Icons.celebration_rounded
                                         : Icons.arrow_forward_rounded),
                                 label: Text(
-                                    _register ? 'Create account' : 'Sign in'),
+                                    _register ? tr('Create account') : tr('Sign in')),
                               ),
                             ],
                           ),
@@ -234,8 +235,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Flexible(
                           child: Text(
                             kIsWeb
-                                ? 'Web preview: your account stays in this browser only.'
-                                : 'Your account stays on this phone only.',
+                                ? tr('Web preview: your account stays in this browser only.')
+                                : tr('Your account stays on this phone only.'),
                             style: theme.textTheme.bodySmall
                                 ?.copyWith(color: scheme.onSurfaceVariant),
                           ),

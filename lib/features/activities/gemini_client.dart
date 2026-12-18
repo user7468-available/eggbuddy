@@ -7,6 +7,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/i18n.dart';
+
 class GeminiException implements Exception {
   const GeminiException(this.userMessage, [this.detail]);
   final String userMessage;
@@ -59,19 +61,19 @@ class GeminiClient {
           )
           .timeout(const Duration(seconds: 20));
     } on SocketException catch (e) {
-      throw GeminiException('No internet connection', e.message);
+      throw GeminiException(tr('No internet connection'), e.message);
     } on TimeoutException {
-      throw const GeminiException('The AI took too long to answer');
+      throw GeminiException(tr('The AI took too long to answer'));
     } on http.ClientException catch (e) {
-      throw GeminiException('No internet connection', e.message);
+      throw GeminiException(tr('No internet connection'), e.message);
     }
 
     if (resp.statusCode != 200) {
       final msg = switch (resp.statusCode) {
-        400 || 401 || 403 => 'The Gemini API key was not accepted',
-        404 => 'Gemini model "$model" was not found',
-        429 => 'The free AI limit was reached for now',
-        _ => 'The AI service had a problem (${resp.statusCode})',
+        400 || 401 || 403 => tr('The Gemini API key was not accepted'),
+        404 => tr('Gemini model "{model}" was not found', {'model': model}),
+        429 => tr('The free AI limit was reached for now'),
+        _ => tr('The AI service had a problem ({code})', {'code': resp.statusCode}),
       };
       throw GeminiException(msg, resp.body.length > 300 ? resp.body.substring(0, 300) : resp.body);
     }
@@ -85,7 +87,7 @@ class GeminiClient {
         .whereType<String>()
         .join();
     if (out == null || out.trim().isEmpty) {
-      throw const GeminiException('The AI gave an empty answer');
+      throw GeminiException(tr('The AI gave an empty answer'));
     }
     return out;
   }

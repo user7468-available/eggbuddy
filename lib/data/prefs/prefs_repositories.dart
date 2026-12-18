@@ -10,6 +10,7 @@ import '../repositories/activity_repository.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/event_repository.dart';
 import '../security/password_hasher.dart';
+import '../../core/i18n.dart';
 
 /// Repositories backed by SharedPreferences (= browser localStorage on the
 /// web). Used for the web preview, where sqflite isn't available. Same
@@ -46,7 +47,7 @@ class PrefsAuthRepository implements AuthRepository {
     final name = username.trim().toLowerCase();
     final users = _readList(_p, _usersKey);
     if (users.any((u) => u['username'] == name)) {
-      throw const AuthException('That username is already taken.');
+      throw AuthException(tr('That username is already taken.'));
     }
     final id = users.isEmpty
         ? 1
@@ -66,7 +67,7 @@ class PrefsAuthRepository implements AuthRepository {
 
   @override
   Future<AppUser> signIn({required String username, required String password}) async {
-    const fail = AuthException('Wrong username or password.');
+    final fail = AuthException(tr('Wrong username or password.'));
     final name = username.trim().toLowerCase();
     final match = _readList(_p, _usersKey).where((u) => u['username'] == name).toList();
     if (match.isEmpty) {

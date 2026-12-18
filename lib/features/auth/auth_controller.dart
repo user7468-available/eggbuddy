@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/i18n.dart';
 import '../../data/models/app_user.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/auth_repository.dart';
@@ -36,7 +37,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
     } on AuthException catch (e) {
       return e.message;
     } catch (e) {
-      return 'Something went wrong. Try again.';
+      return tr('Something went wrong. Try again.');
     }
   }
 }
@@ -55,22 +56,22 @@ class AuthValidators {
   static final _username = RegExp(r'^[a-zA-Z0-9_]{3,20}$');
 
   static String? username(String? v) {
-    if (v == null || v.trim().isEmpty) return 'Enter a username';
+    if (v == null || v.trim().isEmpty) return tr('Enter a username');
     if (!_username.hasMatch(v.trim())) {
-      return '3–20 letters, numbers or _';
+      return tr('3–20 letters, numbers or _');
     }
     return null;
   }
 
   static String? displayName(String? v) {
-    if (v == null || v.trim().isEmpty) return 'Enter your name';
-    if (v.trim().length > 40) return 'Keep it under 40 letters';
+    if (v == null || v.trim().isEmpty) return tr('Enter your name');
+    if (v.trim().length > 40) return tr('Keep it under 40 letters');
     return null;
   }
 
   static String? password(String? v) {
-    if (v == null || v.isEmpty) return 'Enter a password';
-    if (v.length < 6) return 'At least 6 characters';
+    if (v == null || v.isEmpty) return tr('Enter a password');
+    if (v.length < 6) return tr('At least 6 characters');
     return null;
   }
 }

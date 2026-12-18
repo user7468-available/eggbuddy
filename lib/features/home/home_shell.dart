@@ -86,9 +86,11 @@ Future<void> showSettingsSheet(BuildContext context, WidgetRef ref) {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Settings', style: theme.textTheme.headlineSmall),
+                Text(tr('Settings'), style: theme.textTheme.headlineSmall),
                 if (user != null)
-                  Text('Signed in as ${user.displayName} (@${user.username})',
+                  Text(
+                      tr('Signed in as {name} (@{username})',
+                          {'name': user.displayName, 'username': user.username}),
                       style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 20),
                 SectionTitle(tr('Language'), color: EggColors.yolkDeep),
@@ -109,40 +111,40 @@ Future<void> showSettingsSheet(BuildContext context, WidgetRef ref) {
                       ref.read(languageProvider.notifier).set(s.first),
                 ),
                 const SizedBox(height: 24),
-                const SectionTitle('Appearance', color: EggColors.yolkDeep),
+                SectionTitle(tr('Appearance'), color: EggColors.yolkDeep),
                 SegmentedButton<ThemeMode>(
                   style: SegmentedButton.styleFrom(
                     minimumSize: const Size(0, 58),
                     textStyle: const TextStyle(
                         fontSize: 17, fontWeight: FontWeight.w700),
                   ),
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                         value: ThemeMode.light,
-                        icon: Icon(Icons.light_mode_rounded),
-                        label: Text('Light')),
+                        icon: const Icon(Icons.light_mode_rounded),
+                        label: Text(tr('Light'))),
                     ButtonSegment(
                         value: ThemeMode.system,
-                        icon: Icon(Icons.brightness_auto_rounded),
-                        label: Text('Auto')),
+                        icon: const Icon(Icons.brightness_auto_rounded),
+                        label: Text(tr('Auto'))),
                     ButtonSegment(
                         value: ThemeMode.dark,
-                        icon: Icon(Icons.dark_mode_rounded),
-                        label: Text('Black')),
+                        icon: const Icon(Icons.dark_mode_rounded),
+                        label: Text(tr('Black'))),
                   ],
                   selected: {mode},
                   onSelectionChanged: (s) =>
                       ref.read(themeModeProvider.notifier).set(s.first),
                 ),
                 const SizedBox(height: 24),
-                const SectionTitle('Narrator voice', color: EggColors.yolkDeep),
+                SectionTitle(tr('Narrator voice'), color: EggColors.yolkDeep),
                 const NarratorSettingsPanel(),
                 if (updatesSupported) ...[
                   const SizedBox(height: 24),
-                  const SectionTitle('App', color: EggColors.yolkDeep),
+                  SectionTitle(tr('App'), color: EggColors.yolkDeep),
                   Text(
-                    'EggBuddy version '
-                    '${ref.watch(appVersionProvider).value ?? '…'}',
+                    tr('EggBuddy version {version}',
+                        {'version': ref.watch(appVersionProvider).value ?? '…'}),
                     style: theme.textTheme.bodyLarge,
                   ),
                   const SizedBox(height: 10),
@@ -154,8 +156,8 @@ Future<void> showSettingsSheet(BuildContext context, WidgetRef ref) {
                       checkForUpdate(pageContext, pageRef, manual: true);
                     },
                     icon: const Icon(Icons.system_update_rounded),
-                    label: const Text('Check for updates',
-                        style: TextStyle(fontSize: 17)),
+                    label: Text(tr('Check for updates'),
+                        style: const TextStyle(fontSize: 17)),
                   ),
                 ],
                 const SizedBox(height: 28),
@@ -165,7 +167,7 @@ Future<void> showSettingsSheet(BuildContext context, WidgetRef ref) {
                     await ref.read(authControllerProvider.notifier).signOut();
                   },
                   icon: const Icon(Icons.logout_rounded),
-                  label: const Text('Sign out'),
+                  label: Text(tr('Sign out')),
                 ),
               ],
             ),
@@ -187,7 +189,7 @@ class SettingsButton extends ConsumerWidget {
         ? user!.displayName.characters.first.toUpperCase()
         : '?';
     return Tooltip(
-      message: 'Settings',
+      message: tr('Settings'),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: () => showSettingsSheet(context, ref),
@@ -272,26 +274,29 @@ class NarratorSettingsPanel extends ConsumerWidget {
     final recorded = lib.recorded(n.gender);
     final total = lib.total;
     final status = !n.recorded
-        ? 'Uses the voice built into this phone.'
+        ? tr('Uses the voice built into this phone.')
         : appLanguage != AppLanguage.en
-        ? 'The EggBuddy voice speaks English only for now, so the phone voice is used.'
+        ? tr('The EggBuddy voice speaks English only for now, so the phone voice is used.')
         : recorded == 0
-            ? 'The ${n.gender.label.toLowerCase()} EggBuddy voice is not recorded yet, '
-                'so the phone voice is used for now.'
+            ? (n.gender == NarratorGender.male
+                ? tr('The male EggBuddy voice is not recorded yet, so the phone voice is used for now.')
+                : tr('The female EggBuddy voice is not recorded yet, so the phone voice is used for now.'))
             : lib.complete(n.gender)
-                ? 'Works offline, no internet needed. Voice by ElevenLabs.'
-                : '$recorded of $total lines recorded. Games use the phone voice '
-                    'until it is finished; Test voice plays a sample. Voice by ElevenLabs.';
+                ? tr('Works offline, no internet needed. Voice by ElevenLabs.')
+                : tr('{recorded} of {total} lines recorded. Games use the phone voice until it is finished; Test voice plays a sample. Voice by ElevenLabs.',
+                    {'recorded': recorded, 'total': total});
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SegmentedButton<bool>(
           key: const Key('narrator-kind'),
           style: style,
-          segments: const [
+          segments: [
             ButtonSegment(
-                value: false, icon: Icon(Icons.phone_android_rounded), label: Text('Phone')),
-            ButtonSegment(
+                value: false,
+                icon: const Icon(Icons.phone_android_rounded),
+                label: Text(tr('Phone'))),
+            const ButtonSegment(
                 value: true, icon: Icon(Icons.record_voice_over_rounded), label: Text('EggBuddy')),
           ],
           selected: {n.recorded},
@@ -301,16 +306,20 @@ class NarratorSettingsPanel extends ConsumerWidget {
         SegmentedButton<NarratorGender>(
           key: const Key('narrator-gender'),
           style: style,
-          segments: const [
+          segments: [
             ButtonSegment(
-                value: NarratorGender.female, icon: Icon(Icons.face_3_rounded), label: Text('Female')),
+                value: NarratorGender.female,
+                icon: const Icon(Icons.face_3_rounded),
+                label: Text(tr('Female'))),
             ButtonSegment(
-                value: NarratorGender.male, icon: Icon(Icons.face_6_rounded), label: Text('Male')),
+                value: NarratorGender.male,
+                icon: const Icon(Icons.face_6_rounded),
+                label: Text(tr('Male'))),
           ],
           selected: {n.gender},
           onSelectionChanged: (s) {
             notifier.setGender(s.first);
-            ref.read(speechProvider.notifier).say(tr(narratorTestLine), sample: true);
+            ref.read(speechProvider.notifier).say(narratorTestText(), sample: true);
           },
         ),
         const SizedBox(height: 8),
@@ -319,9 +328,9 @@ class NarratorSettingsPanel extends ConsumerWidget {
         OutlinedButton.icon(
           key: const Key('narrator-test'),
           style: OutlinedButton.styleFrom(minimumSize: const Size(0, 54)),
-          onPressed: () => ref.read(speechProvider.notifier).say(tr(narratorTestLine), sample: true),
+          onPressed: () => ref.read(speechProvider.notifier).say(narratorTestText(), sample: true),
           icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('Test voice', style: TextStyle(fontSize: 17)),
+          label: Text(tr('Test voice'), style: const TextStyle(fontSize: 17)),
         ),
       ],
     );

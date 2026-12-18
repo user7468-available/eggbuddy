@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/i18n.dart';
 import 'game_content_en.dart';
 import 'game_content_th.dart';
-import 'game_content_zh.dart';
 import 'game_models.dart';
 
 /// Built-in content for the brain games. Everything works offline.
@@ -73,7 +72,6 @@ class GameContent {
   static ContentBank of(AppLanguage lang) => switch (lang) {
         AppLanguage.en => contentEn,
         AppLanguage.th => contentTh,
-        AppLanguage.zh => contentZh,
       };
 
   static Map<Difficulty, List<QuizItem>> get quiz => current.quiz;
@@ -90,7 +88,7 @@ class GameContent {
 }
 
 /// Splits a word into the tiles shown in Word scramble: letters in
-/// English, characters in Chinese, and in Thai a letter together with the
+/// English, and in Thai a letter together with the
 /// vowel and tone marks written above or below it (so "ต่" is one tile).
 List<String> letterUnits(String word) {
   final out = <String>[];

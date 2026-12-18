@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/theme.dart';
 import '../log/log_page.dart';
 import '../robot/robot_page.dart';
@@ -8,15 +9,22 @@ import '../activities/activities_page.dart';
 import 'dashboard_page.dart';
 
 enum HomeTab {
-  home('Home', Icons.home_rounded, EggColors.home),
-  robot('Robot', Icons.smart_toy_rounded, EggColors.robot),
-  vision('Vision', Icons.visibility_rounded, EggColors.vision),
-  log('My day', Icons.insights_rounded, EggColors.log),
-  play('Play', Icons.extension_rounded, EggColors.activities);
+  home(Icons.home_rounded, EggColors.home),
+  robot(Icons.smart_toy_rounded, EggColors.robot),
+  vision(Icons.visibility_rounded, EggColors.vision),
+  log(Icons.insights_rounded, EggColors.log),
+  play(Icons.extension_rounded, EggColors.activities);
 
-  const HomeTab(this.label, this.icon, this.color);
+  const HomeTab(this.icon, this.color);
 
-  final String label;
+  /// Tab name, in the current language.
+  String get label => switch (this) {
+        HomeTab.home => tr('Home'),
+        HomeTab.robot => tr('Robot'),
+        HomeTab.vision => tr('Vision'),
+        HomeTab.log => tr('My day'),
+        HomeTab.play => tr('Play'),
+      };
   final IconData icon;
   final Color color;
 

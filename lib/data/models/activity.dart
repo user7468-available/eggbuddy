@@ -1,10 +1,21 @@
+import '../../core/i18n.dart';
+
 enum ActivityKind {
   question('Daily question'),
   memory('Memory game'),
   exercise('Guided exercise');
 
   const ActivityKind(this.label);
+
+  /// English name, kept as is where it is stored.
   final String label;
+
+  /// Name shown to the user, in the current language.
+  String get displayName => switch (this) {
+        ActivityKind.question => tr('Daily question'),
+        ActivityKind.memory => tr('Memory game'),
+        ActivityKind.exercise => tr('Guided exercise'),
+      };
 
   static ActivityKind? tryParse(String? s) {
     if (s == null) return null;
@@ -158,7 +169,7 @@ class ActivityPlan {
     final acts = list.map((a) => Activity.tryFromJson(a)).whereType<Activity>().toList();
     if (acts.isEmpty) return null;
     return ActivityPlan(
-      greeting: (json['greeting'] as String?) ?? 'Hello!',
+      greeting: (json['greeting'] as String?) ?? tr('Hello!'),
       activities: acts,
       source: json['source'] == 'ai' ? ActivitySource.ai : ActivitySource.offline,
       createdAt: DateTime.fromMillisecondsSinceEpoch((json['createdAt'] as num?)?.toInt() ?? 0),

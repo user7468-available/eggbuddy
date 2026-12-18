@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/settings_controller.dart';
 import '../../core/widgets/decor.dart';
 import '../../core/widgets/egg_mascot.dart';
@@ -22,42 +23,42 @@ class DashboardPage extends ConsumerWidget {
     return PageScaffold(
       title: 'EggBuddy',
       header: GradientHeader(
-        title: '${greetingFor(now)},\n$name',
+        title: tr('{greeting},\n{name}', {'greeting': greetingFor(now), 'name': name}),
         subtitle: DateFormat('EEEE d MMMM').format(now),
         accent: HomeTab.home.color,
         mood: EggMood.happy,
       ),
       children: [
-        const SectionTitle('What would you like to do?'),
+        SectionTitle(tr('What would you like to do?')),
         FeatureTile(
           icon: HomeTab.robot.icon,
           color: HomeTab.robot.color,
-          title: 'Drive my robot',
-          subtitle: 'Connect and move EggBuddy',
+          title: tr('Drive my robot'),
+          subtitle: tr('Connect and move EggBuddy'),
           onTap: () => go(HomeTab.robot),
         ),
         const SizedBox(height: 14),
         FeatureTile(
           icon: HomeTab.vision.icon,
           color: HomeTab.vision.color,
-          title: 'Exercise and check-in',
-          subtitle: 'Count reps, mood, safety watch',
+          title: tr('Exercise and check-in'),
+          subtitle: tr('Count reps, mood, safety watch'),
           onTap: () => go(HomeTab.vision),
         ),
         const SizedBox(height: 14),
         FeatureTile(
           icon: HomeTab.play.icon,
           color: HomeTab.play.color,
-          title: 'Games and questions',
-          subtitle: 'Fun activities picked for you',
+          title: tr('Games and questions'),
+          subtitle: tr('Fun activities picked for you'),
           onTap: () => go(HomeTab.play),
         ),
         const SizedBox(height: 14),
         FeatureTile(
           icon: HomeTab.log.icon,
           color: HomeTab.log.color,
-          title: 'My day',
-          subtitle: 'See today and this week',
+          title: tr('My day'),
+          subtitle: tr('See today and this week'),
           onTap: () => go(HomeTab.log),
         ),
       ],

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/speech.dart';
 import '../../core/widgets/egg_mascot.dart';
 import 'game_generator.dart';
@@ -31,6 +32,9 @@ class MemoryGameScreen extends ConsumerStatefulWidget {
 }
 
 class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
+  // Read once: ref cannot be used in dispose().
+  late final Speech _speech;
+
   late final List<String> _words;
   late final List<String> _options;
   final _picked = <String>{};
@@ -47,6 +51,7 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
   @override
   void initState() {
     super.initState();
+    _speech = ref.read(speechProvider.notifier);
     final set = (widget.generator ?? GameGenerator()).memorySet(widget.difficulty, widget.level);
     _words = set.words;
     _options = [...set.words, ...set.distractors]..shuffle(Random());
@@ -55,7 +60,7 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
   @override
   void dispose() {
     _timer?.cancel();
-    ref.read(speechProvider.notifier).stop();
+    _speech.stop();
     super.dispose();
   }
 
@@ -64,7 +69,7 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
       _phase = _Phase.study;
       _left = _studySeconds;
     });
-    ref.read(speechProvider.notifier).say('Remember these words: ${_words.join(', ')}');
+    ref.read(speechProvider.notifier).say(tr('Remember these words: {words}', {'words': _words.join(', ')}));
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
       setState(() => _left--);
@@ -75,7 +80,7 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
   void _toRecall() {
     _timer?.cancel();
     setState(() => _phase = _Phase.recall);
-    ref.read(speechProvider.notifier).say('Now tap the words you remember.');
+    ref.read(speechProvider.notifier).say(tr('Now tap the words you remember.'));
   }
 
   Future<void> _check() async {
@@ -111,7 +116,7 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
         game: GameId.memory,
         difficulty: widget.difficulty,
         level: widget.level,
-        subtitle: 'All done!',
+        subtitle: tr('All done!'),
         mood: _stars >= 1 ? EggMood.happy : EggMood.neutral,
         children: [
           GameResultView(
@@ -119,8 +124,11 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
             difficulty: widget.difficulty,
             level: widget.level,
             stars: _stars,
-            summary: 'You found $_right of ${_words.length} words · $_score%'
-                '${wrongPicks > 0 ? '\n$wrongPicks extra word${wrongPicks == 1 ? '' : 's'} picked' : ''}',
+            summary: tr('You found {n} of {total} words · {score}%',
+                    {'n': _right, 'total': _words.length, 'score': _score}) +
+                (wrongPicks == 0
+                    ? ''
+                    : '\n${wrongPicks == 1 ? tr('1 extra word picked') : tr('{n} extra words picked', {'n': wrongPicks})}'),
             suggestion: _suggestion,
             details: [
               const SizedBox(height: 10),
@@ -143,8 +151,8 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
     final body = switch (_phase) {
       _Phase.ready => <Widget>[
           Text(
-            'I will show you ${_words.length} words for $_studySeconds seconds. '
-            'Then you pick them out from a list.',
+            tr('I will show you {n} words for {seconds} seconds. Then you pick them out from a list.',
+                {'n': _words.length, 'seconds': _studySeconds}),
             style: theme.textTheme.bodyLarge,
           ),
           const SizedBox(height: 22),
@@ -152,7 +160,7 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
             style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
             onPressed: _start,
             icon: const Icon(Icons.play_arrow_rounded, size: 30),
-            label: const Text('I\'m ready'),
+            label: Text(tr('I\'m ready')),
           ),
         ],
       _Phase.study => <Widget>[
@@ -173,10 +181,10 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
                     style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
               ),
             ),
-          OutlinedButton(onPressed: _toRecall, child: const Text('I remember them')),
+          OutlinedButton(onPressed: _toRecall, child: Text(tr('I remember them'))),
         ],
       _Phase.recall => <Widget>[
-          Text('Tap the ${_words.length} words you saw:', style: theme.textTheme.titleLarge),
+          Text(tr('Tap the {n} words you saw:', {'n': _words.length}), style: theme.textTheme.titleLarge),
           const SizedBox(height: 14),
           Wrap(
             spacing: 12,
@@ -207,7 +215,7 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
             style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
             onPressed: _picked.isEmpty ? null : _check,
             icon: const Icon(Icons.check_rounded, size: 30),
-            label: const Text('Check my answers'),
+            label: Text(tr('Check my answers')),
           ),
         ],
       _Phase.result => const <Widget>[],
@@ -218,9 +226,9 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
       difficulty: widget.difficulty,
       level: widget.level,
       subtitle: switch (_phase) {
-        _Phase.study => 'Look carefully…',
-        _Phase.recall => 'Which words did you see?',
-        _ => '${_words.length} words to remember',
+        _Phase.study => tr('Look carefully…'),
+        _Phase.recall => tr('Which words did you see?'),
+        _ => tr('{n} words to remember', {'n': _words.length}),
       },
       mood: _phase == _Phase.study ? EggMood.surprised : EggMood.happy,
       children: [

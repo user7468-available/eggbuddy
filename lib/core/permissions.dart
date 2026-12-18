@@ -4,6 +4,8 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'i18n.dart';
+
 /// Result of a permission request, with a friendly message when denied.
 class PermissionResult {
   const PermissionResult(this.granted, [this.message, this.permanentlyDenied = false]);
@@ -39,9 +41,8 @@ class AppPermissions {
     return PermissionResult(
       false,
       sdk >= 31
-          ? 'EggBuddy needs "Nearby devices" permission to find your robot.'
-          : 'EggBuddy needs location permission to find Bluetooth devices '
-              '(Android 11 and older).',
+          ? tr('EggBuddy needs "Nearby devices" permission to find your robot.')
+          : tr('EggBuddy needs location permission to find Bluetooth devices (Android 11 and older).'),
       permanent,
     );
   }
@@ -51,7 +52,7 @@ class AppPermissions {
     if (s.isGranted) return const PermissionResult(true);
     return PermissionResult(
       false,
-      'EggBuddy needs the camera to count exercises and check on you.',
+      tr('EggBuddy needs the camera to count exercises and check on you.'),
       s.isPermanentlyDenied,
     );
   }

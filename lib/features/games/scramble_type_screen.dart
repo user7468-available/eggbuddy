@@ -266,6 +266,9 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
           Expanded(
             child: OutlinedButton.icon(
               key: const Key('type-hint'),
+              // Narrow button: less side padding so the word fits on one line.
+              style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10)),
               onPressed: done ? null : _hint,
               icon: const Icon(Icons.lightbulb_rounded),
               label: Text(tr('Hint')),
@@ -375,9 +378,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          appLanguage == AppLanguage.zh
-              ? tr('{n} letters · tap the letters', {'n': word.length})
-              : tr('{n} letters · tap the letters or use the keyboard', {'n': word.length}),
+          tr('{n} letters · tap the letters or use the keyboard', {'n': word.length}),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurfaceVariant,
@@ -392,9 +393,6 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
                 controller: _text,
                 focusNode: _focus,
                 enabled: !done,
-                // Chinese is answered with the tiles (typing it needs pinyin).
-                readOnly: appLanguage == AppLanguage.zh,
-                showCursor: appLanguage != AppLanguage.zh,
                 maxLength: appLanguage == AppLanguage.en ? _word.length : null,
                 textCapitalization: TextCapitalization.characters,
                 autocorrect: false,
@@ -404,7 +402,6 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
                   FilteringTextInputFormatter.allow(switch (appLanguage) {
                     AppLanguage.en => RegExp('[A-Za-z]'),
                     AppLanguage.th => RegExp('[\u0E00-\u0E7F]'),
-                    AppLanguage.zh => RegExp('[\u4E00-\u9FFF]'),
                   }),
                 ],
                 onSubmitted: (_) => _check(),
@@ -415,7 +412,7 @@ class _ScrambleTypeScreenState extends ConsumerState<ScrambleTypeScreen> {
                 ),
                 decoration: InputDecoration(
                   counterText: '',
-                  hintText: appLanguage == AppLanguage.zh ? tr('Tap the tiles') : tr('Type here'),
+                  hintText: tr('Type here'),
                   prefixIcon: const Icon(Icons.keyboard_rounded),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(18),

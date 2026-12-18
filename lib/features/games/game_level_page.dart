@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/widgets/decor.dart';
 import 'game_generator.dart';
 import 'game_models.dart';
@@ -10,70 +11,88 @@ import 'scramble_type_screen.dart';
 
 /// One line describing what a difficulty means for [game].
 String describeDifficulty(GameId game, Difficulty d) {
-  String range(int Function(Difficulty, int) f, String unit) =>
-      '${f(d, 1)} to ${f(d, levelsPerDifficulty)} $unit';
-  final questions =
-      '${GameGenerator.roundsFor(d, 1)} to ${GameGenerator.roundsFor(d, levelsPerDifficulty)} questions, '
-      '${GameGenerator.choicesFor(d)} choices';
-  final flavour = switch ((game, d)) {
-    (GameId.quiz, Difficulty.easy) => 'Everyday questions',
-    (GameId.quiz, Difficulty.medium) => 'General knowledge',
-    (GameId.quiz, Difficulty.hard) => 'History, places and science',
-    (GameId.quiz, Difficulty.expert) => 'Tricky facts from around the world',
-    (GameId.math, Difficulty.easy) => 'Adding and taking away up to 15',
-    (GameId.math, Difficulty.medium) => 'Up to 80, and times 2 to 5 and 10',
-    (GameId.math, Difficulty.hard) =>
-      'Up to 200, times tables, sharing and change',
-    (GameId.math, Difficulty.expert) =>
-      'Two steps at once, big tables and change from 500',
-    (GameId.saying, Difficulty.easy) => 'Very famous sayings',
-    (GameId.saying, Difficulty.medium) => 'Well-known sayings',
-    (GameId.saying, Difficulty.hard) => 'Less common sayings',
-    (GameId.saying, Difficulty.expert) => 'Old sayings, look-alike endings',
-    (GameId.oddOneOut, Difficulty.easy) => '3 words, very different groups',
-    (GameId.oddOneOut, Difficulty.medium) =>
-      '4 words, sometimes from close groups',
-    (GameId.oddOneOut, Difficulty.hard) =>
-      '4 words from groups that are easy to mix up',
-    (GameId.oddOneOut, Difficulty.expert) =>
-      '5 words from groups that are easy to mix up',
-    (GameId.opposites, Difficulty.easy) => 'Simple words',
-    (GameId.opposites, Difficulty.medium) => 'Everyday words',
-    (GameId.opposites, Difficulty.hard) => 'Harder words',
-    (GameId.opposites, Difficulty.expert) => 'Long words',
-    (GameId.sequence, Difficulty.easy) => 'Counting and days of the week',
-    (GameId.sequence, Difficulty.medium) => 'Jumps, doubling and months',
-    (GameId.sequence, Difficulty.hard) => 'Growing and mixed patterns',
-    (GameId.sequence, Difficulty.expert) =>
-      'Two-rule patterns, adding pairs, cubes',
-    (GameId.scramble, Difficulty.easy) => '4 and 5-letter words',
-    (GameId.scramble, Difficulty.medium) =>
-      '6-letter words, look-alike choices',
-    (GameId.scramble, Difficulty.hard) =>
-      '7 and 8-letter words, look-alike choices',
-    (GameId.scramble, Difficulty.expert) =>
-      '9 letters or more, look-alike choices',
-    (GameId.pairs, _) =>
-      range(GameGenerator.pairsFor, 'pairs') +
-          (d.isAdvanced ? ', look-alike cards in one colour' : ''),
-    (GameId.memory, _) => range(
-      GameGenerator.memoryWordsFor,
-      'words to remember',
-    ),
-    (GameId.tapOrder, Difficulty.expert) =>
-      'Number, letter… ${range(GameGenerator.tilesFor, 'tiles')}, tiles move half way',
-    (GameId.tapOrder, Difficulty.hard) =>
-      'Number, letter, number… ${range(GameGenerator.tilesFor, 'tiles')}',
-    (GameId.tapOrder, _) =>
-      'Numbers 1 to ${GameGenerator.tilesFor(d, 1)}, then up to ${GameGenerator.tilesFor(d, levelsPerDifficulty)}',
-    (GameId.colours, _) =>
-      '${range(GameGenerator.coloursFor, 'colours to copy')}, '
-          '${GameGenerator.colourRounds} rounds${d == Difficulty.expert ? ', faster' : ''}',
+  Map<String, Object> range(int Function(Difficulty, int) f) =>
+      {'min': f(d, 1), 'max': f(d, levelsPerDifficulty)};
+  final q = {
+    'min': GameGenerator.roundsFor(d, 1),
+    'max': GameGenerator.roundsFor(d, levelsPerDifficulty),
+    'choices': GameGenerator.choicesFor(d),
   };
-  return switch (game) {
-    GameId.pairs || GameId.memory || GameId.colours || GameId.tapOrder =>
-      flavour,
-    _ => '$flavour. $questions.',
+  return switch ((game, d)) {
+    (GameId.quiz, Difficulty.easy) =>
+      tr('Everyday questions. {min} to {max} questions, {choices} choices.', q),
+    (GameId.quiz, Difficulty.medium) =>
+      tr('General knowledge. {min} to {max} questions, {choices} choices.', q),
+    (GameId.quiz, Difficulty.hard) =>
+      tr('History, places and science. {min} to {max} questions, {choices} choices.', q),
+    (GameId.quiz, Difficulty.expert) =>
+      tr('Tricky facts from around the world. {min} to {max} questions, {choices} choices.', q),
+    (GameId.math, Difficulty.easy) =>
+      tr('Adding and taking away up to 15. {min} to {max} questions, {choices} choices.', q),
+    (GameId.math, Difficulty.medium) =>
+      tr('Up to 80, and times 2 to 5 and 10. {min} to {max} questions, {choices} choices.', q),
+    (GameId.math, Difficulty.hard) =>
+      tr('Up to 200, times tables, sharing and change. {min} to {max} questions, {choices} choices.', q),
+    (GameId.math, Difficulty.expert) =>
+      tr('Two steps at once, big tables and change from 500. {min} to {max} questions, {choices} choices.', q),
+    (GameId.saying, Difficulty.easy) =>
+      tr('Very famous sayings. {min} to {max} questions, {choices} choices.', q),
+    (GameId.saying, Difficulty.medium) =>
+      tr('Well-known sayings. {min} to {max} questions, {choices} choices.', q),
+    (GameId.saying, Difficulty.hard) =>
+      tr('Less common sayings. {min} to {max} questions, {choices} choices.', q),
+    (GameId.saying, Difficulty.expert) =>
+      tr('Old sayings, look-alike endings. {min} to {max} questions, {choices} choices.', q),
+    (GameId.oddOneOut, Difficulty.easy) =>
+      tr('3 words, very different groups. {min} to {max} questions, {choices} choices.', q),
+    (GameId.oddOneOut, Difficulty.medium) =>
+      tr('4 words, sometimes from close groups. {min} to {max} questions, {choices} choices.', q),
+    (GameId.oddOneOut, Difficulty.hard) =>
+      tr('4 words from groups that are easy to mix up. {min} to {max} questions, {choices} choices.', q),
+    (GameId.oddOneOut, Difficulty.expert) =>
+      tr('5 words from groups that are easy to mix up. {min} to {max} questions, {choices} choices.', q),
+    (GameId.opposites, Difficulty.easy) =>
+      tr('Simple words. {min} to {max} questions, {choices} choices.', q),
+    (GameId.opposites, Difficulty.medium) =>
+      tr('Everyday words. {min} to {max} questions, {choices} choices.', q),
+    (GameId.opposites, Difficulty.hard) =>
+      tr('Harder words. {min} to {max} questions, {choices} choices.', q),
+    (GameId.opposites, Difficulty.expert) =>
+      tr('Long words. {min} to {max} questions, {choices} choices.', q),
+    (GameId.sequence, Difficulty.easy) =>
+      tr('Counting and days of the week. {min} to {max} questions, {choices} choices.', q),
+    (GameId.sequence, Difficulty.medium) =>
+      tr('Jumps, doubling and months. {min} to {max} questions, {choices} choices.', q),
+    (GameId.sequence, Difficulty.hard) =>
+      tr('Growing and mixed patterns. {min} to {max} questions, {choices} choices.', q),
+    (GameId.sequence, Difficulty.expert) =>
+      tr('Two-rule patterns, adding pairs, cubes. {min} to {max} questions, {choices} choices.', q),
+    (GameId.scramble, Difficulty.easy) =>
+      tr('4 and 5-letter words. {min} to {max} questions, {choices} choices.', q),
+    (GameId.scramble, Difficulty.medium) =>
+      tr('6-letter words, look-alike choices. {min} to {max} questions, {choices} choices.', q),
+    (GameId.scramble, Difficulty.hard) =>
+      tr('7 and 8-letter words, look-alike choices. {min} to {max} questions, {choices} choices.', q),
+    (GameId.scramble, Difficulty.expert) =>
+      tr('9 letters or more, look-alike choices. {min} to {max} questions, {choices} choices.', q),
+    (GameId.pairs, _) => d.isAdvanced
+        ? tr('{min} to {max} pairs, look-alike cards in one colour',
+            range(GameGenerator.pairsFor))
+        : tr('{min} to {max} pairs', range(GameGenerator.pairsFor)),
+    (GameId.memory, _) =>
+      tr('{min} to {max} words to remember', range(GameGenerator.memoryWordsFor)),
+    (GameId.tapOrder, Difficulty.expert) => tr(
+        'Number, letter… {min} to {max} tiles, tiles move half way',
+        range(GameGenerator.tilesFor)),
+    (GameId.tapOrder, Difficulty.hard) =>
+      tr('Number, letter, number… {min} to {max} tiles', range(GameGenerator.tilesFor)),
+    (GameId.tapOrder, _) =>
+      tr('Numbers 1 to {min}, then up to {max}', range(GameGenerator.tilesFor)),
+    (GameId.colours, Difficulty.expert) => tr(
+        '{min} to {max} colours to copy, {rounds} rounds, faster',
+        {...range(GameGenerator.coloursFor), 'rounds': GameGenerator.colourRounds}),
+    (GameId.colours, _) => tr('{min} to {max} colours to copy, {rounds} rounds',
+        {...range(GameGenerator.coloursFor), 'rounds': GameGenerator.colourRounds}),
   };
 }
 
@@ -95,7 +114,7 @@ class GameLevelPage extends ConsumerWidget {
         toolbarHeight: 72,
         leading: IconButton(
           iconSize: 32,
-          tooltip: 'Back',
+          tooltip: tr('Back'),
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.pop(context),
         ),
@@ -110,12 +129,12 @@ class GameLevelPage extends ConsumerWidget {
             children: [
               GradientHeader(
                 title: game.label,
-                subtitle: '${game.blurb} No timer.',
+                subtitle: tr('{blurb} No timer.', {'blurb': game.blurb}),
                 accent: c,
                 icon: game.icon,
               ),
               const SizedBox(height: 20),
-              Text('How hard?', style: theme.textTheme.titleLarge),
+              Text(tr('How hard?'), style: theme.textTheme.titleLarge),
               const SizedBox(height: 10),
               GridView(
                 shrinkWrap: true,
@@ -146,10 +165,11 @@ class GameLevelPage extends ConsumerWidget {
                           ScaffoldMessenger.of(context)
                             ..hideCurrentSnackBar()
                             ..showSnackBar(
-                              const SnackBar(
+                              SnackBar(
                                 content: Text(
-                                  'Pass Hard level $levelsPerDifficulty to open Expert.',
-                                  style: TextStyle(fontSize: 18),
+                                  tr('Pass Hard level {level} to open Expert.',
+                                      {'level': levelsPerDifficulty}),
+                                  style: const TextStyle(fontSize: 18),
                                 ),
                               ),
                             );
@@ -165,7 +185,7 @@ class GameLevelPage extends ConsumerWidget {
               ),
               if (game == GameId.scramble) ...[
                 const SizedBox(height: 20),
-                Text('How to answer?', style: theme.textTheme.titleLarge),
+                Text(tr('How to answer?'), style: theme.textTheme.titleLarge),
                 const SizedBox(height: 10),
                 SegmentedButton<bool>(
                   key: const Key('scramble-mode'),
@@ -179,16 +199,16 @@ class GameLevelPage extends ConsumerWidget {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: false,
-                      icon: Icon(Icons.touch_app_rounded),
-                      label: Text('Pick'),
+                      icon: const Icon(Icons.touch_app_rounded),
+                      label: Text(tr('Pick')),
                     ),
                     ButtonSegment(
                       value: true,
-                      icon: Icon(Icons.keyboard_rounded),
-                      label: Text('Type'),
+                      icon: const Icon(Icons.keyboard_rounded),
+                      label: Text(tr('Type')),
                     ),
                   ],
                   selected: {ref.watch(scrambleTypingProvider)},
@@ -198,13 +218,13 @@ class GameLevelPage extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   ref.watch(scrambleTypingProvider)
-                      ? 'Type the word yourself. Hint shows the next letter (half a point).'
-                      : 'Pick the word from the choices.',
+                      ? tr('Type the word yourself. Hint shows the next letter (half a point).')
+                      : tr('Pick the word from the choices.'),
                   style: theme.textTheme.bodyMedium,
                 ),
               ],
               const SizedBox(height: 20),
-              Text('Levels', style: theme.textTheme.titleLarge),
+              Text(tr('Levels'), style: theme.textTheme.titleLarge),
               const SizedBox(height: 10),
               GridView.count(
                 crossAxisCount: 3,
@@ -227,7 +247,7 @@ class GameLevelPage extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               const SizedBox(height: 14),
-              Text('Get 1 star to open the next level.',
+              Text(tr('Get 1 star to open the next level.'),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium
                       ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
@@ -242,7 +262,7 @@ class GameLevelPage extends ConsumerWidget {
             style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
             onPressed: () => openGame(context, game, d, current),
             icon: const Icon(Icons.play_arrow_rounded, size: 32),
-            label: Text('Play level $current'),
+            label: Text(tr('Play level {level}', {'level': current})),
           ),
         ),
       ),
@@ -276,7 +296,11 @@ class _DifficultyButton extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       selected: selected,
-      label: locked ? '$label, locked' : '$label, $stars stars',
+      label: locked
+          ? tr('{name}, locked', {'name': label})
+          : stars == 1
+          ? tr('{name}, 1 star', {'name': label})
+          : tr('{name}, {n} stars', {'name': label, 'n': stars}),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -317,7 +341,7 @@ class _DifficultyButton extends StatelessWidget {
                   ),
                   Text(
                     locked
-                        ? 'Pass Hard first'
+                        ? tr('Pass Hard first')
                         : '★ $stars / ${levelsPerDifficulty * 3}',
                     style: TextStyle(
                       fontSize: 14,
@@ -359,7 +383,11 @@ class _LevelTile extends StatelessWidget {
       button: unlocked,
       excludeSemantics: true,
       onTap: unlocked ? onTap : null,
-      label: unlocked ? 'Level $level, $stars stars' : 'Level $level, locked',
+      label: !unlocked
+          ? tr('Level {level}, locked', {'level': level})
+          : stars == 1
+          ? tr('Level {level}, 1 star', {'level': level})
+          : tr('Level {level}, {n} stars', {'level': level, 'n': stars}),
       child: Opacity(
         opacity: unlocked ? 1 : 0.45,
         child: Material(

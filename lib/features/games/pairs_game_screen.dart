@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/egg_mascot.dart';
@@ -31,6 +32,9 @@ class PairsGameScreen extends ConsumerStatefulWidget {
 }
 
 class _PairsGameScreenState extends ConsumerState<PairsGameScreen> {
+  // Read once: ref cannot be used in dispose().
+  late final Speech _speech;
+
   static const _palette = [
     EggColors.coral,
     EggColors.teal,
@@ -59,6 +63,7 @@ class _PairsGameScreenState extends ConsumerState<PairsGameScreen> {
   @override
   void initState() {
     super.initState();
+    _speech = ref.read(speechProvider.notifier);
     _deck = (widget.generator ?? GameGenerator()).pairsDeck(widget.difficulty, widget.level);
     final names = _deck.map((c) => c.name).toSet().toList();
     // Hard and Expert: every card the same colour, so you must look at the picture.
@@ -70,13 +75,13 @@ class _PairsGameScreenState extends ConsumerState<PairsGameScreen> {
     };
     WidgetsBinding.instance.addPostFrameCallback((_) => ref
         .read(speechProvider.notifier)
-        .say('Find the $_pairs pairs. Tap two cards to turn them over.'));
+        .say(tr('Find the {n} pairs. Tap two cards to turn them over.', {'n': _pairs})));
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    ref.read(speechProvider.notifier).stop();
+    _speech.stop();
     super.dispose();
   }
 
@@ -142,14 +147,16 @@ class _PairsGameScreenState extends ConsumerState<PairsGameScreen> {
         game: GameId.pairs,
         difficulty: widget.difficulty,
         level: widget.level,
-        subtitle: 'All pairs found!',
+        subtitle: tr('All pairs found!'),
         children: [
           GameResultView(
             game: GameId.pairs,
             difficulty: widget.difficulty,
             level: widget.level,
             stars: _stars,
-            summary: '$_pairs pairs in $_turns turns',
+            summary: _turns == 1
+                ? tr('{n} pairs in 1 turn', {'n': _pairs})
+                : tr('{n} pairs in {turns} turns', {'n': _pairs, 'turns': _turns}),
             suggestion: _suggestion,
           ),
         ],
@@ -161,16 +168,16 @@ class _PairsGameScreenState extends ConsumerState<PairsGameScreen> {
       game: GameId.pairs,
       difficulty: widget.difficulty,
       level: widget.level,
-      subtitle: 'Find $_pairs pairs',
+      subtitle: tr('Find {n} pairs', {'n': _pairs}),
       mood: _busy ? EggMood.surprised : EggMood.happy,
       children: [
         Row(
           children: [
             Expanded(
-              child: Text('Pairs ${_matched.length ~/ 2} of $_pairs',
+              child: Text(tr('Pairs {n} of {total}', {'n': _matched.length ~/ 2, 'total': _pairs}),
                   style: theme.textTheme.titleLarge),
             ),
-            Text('Turns $_turns', style: theme.textTheme.titleLarge),
+            Text(tr('Turns {n}', {'n': _turns}), style: theme.textTheme.titleLarge),
           ],
         ),
         const SizedBox(height: 14),
@@ -196,10 +203,10 @@ class _PairsGameScreenState extends ConsumerState<PairsGameScreen> {
         OutlinedButton.icon(
           onPressed: _hintUsed ? null : _hint,
           icon: const Icon(Icons.visibility_rounded),
-          label: Text(_hintUsed ? 'Hint used' : 'Hint: show all for 3 seconds'),
+          label: Text(_hintUsed ? tr('Hint used') : tr('Hint: show all for 3 seconds')),
         ),
         const SizedBox(height: 8),
-        Text('Cards that do not match stay open for a moment, so you can remember them.',
+        Text(tr('Cards that do not match stay open for a moment, so you can remember them.'),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       ],
@@ -229,7 +236,7 @@ class _Card extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       onTap: onTap,
-      label: faceUp ? card.name : 'Hidden card',
+      label: faceUp ? card.name : tr('Hidden card'),
       child: GestureDetector(
         onTap: onTap,
         child: AnimatedContainer(

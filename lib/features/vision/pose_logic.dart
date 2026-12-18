@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../../core/i18n.dart';
+
 /// Pure-Dart vision logic (no Flutter / MediaPipe types) so it can be unit
 /// tested. Coordinates are normalised 0..1 over the upright image
 /// (x right, y down). "left"/"right" are the PERSON's left and right.
@@ -93,12 +95,16 @@ double? _avg(Iterable<double?> xs) {
 // --------------------------------------------------------------- exercise
 
 enum ExerciseType {
-  none('Just watch'),
-  squat('Sit-to-stand / squat'),
-  armRaise('Arm raises');
+  none,
+  squat,
+  armRaise;
 
-  const ExerciseType(this.label);
-  final String label;
+  /// Shown in the current language.
+  String get label => switch (this) {
+        ExerciseType.none => tr('Just watch'),
+        ExerciseType.squat => tr('Sit-to-stand / squat'),
+        ExerciseType.armRaise => tr('Arm raises'),
+      };
 }
 
 class RepUpdate {
@@ -148,7 +154,7 @@ class SquatCounter extends RepCounter {
       body.angle(Lm.rightHip, Lm.rightKnee, Lm.rightAnkle),
     ]);
     if (knee == null) {
-      return RepUpdate(reps: reps, feedback: 'Step back so I can see your legs');
+      return RepUpdate(reps: reps, feedback: tr('Step back so I can see your legs'));
     }
     final tilt = body.torsoTilt() ?? 0;
 
@@ -174,7 +180,7 @@ class SquatCounter extends RepCounter {
       if (!reachedDepth) {
         return RepUpdate(
             reps: reps, phase: 'up', goodForm: false,
-            feedback: 'Bend your knees a little more');
+            feedback: tr('Bend your knees a little more'));
       }
       reps++;
       return RepUpdate(
@@ -182,13 +188,13 @@ class SquatCounter extends RepCounter {
         repCompleted: true,
         goodForm: !leanedTooFar,
         phase: 'up',
-        feedback: leanedTooFar ? 'Good! Try to keep your chest up' : 'Great rep!',
+        feedback: leanedTooFar ? tr('Good! Try to keep your chest up') : tr('Great rep!'),
       );
     }
     return RepUpdate(
       reps: reps,
       phase: _descending ? 'down' : 'up',
-      feedback: tilt > 55 && _descending ? 'Keep your chest up' : null,
+      feedback: tilt > 55 && _descending ? tr('Keep your chest up') : null,
     );
   }
 
@@ -216,7 +222,7 @@ class ArmRaiseCounter extends RepCounter {
     final r = body.angle(Lm.rightHip, Lm.rightShoulder, Lm.rightElbow);
     final shoulder = _avg([l, r]);
     if (shoulder == null) {
-      return RepUpdate(reps: reps, feedback: 'Face me so I can see your arms');
+      return RepUpdate(reps: reps, feedback: tr('Face me so I can see your arms'));
     }
     final elbow = _avg([
       body.angle(Lm.leftShoulder, Lm.leftElbow, Lm.leftWrist),
@@ -235,15 +241,15 @@ class ArmRaiseCounter extends RepCounter {
         goodForm: good,
         phase: 'up',
         feedback: _bentWhileUp
-            ? 'Nice! Try to straighten your arms'
+            ? tr('Nice! Try to straighten your arms')
             : _unevenWhileUp
-                ? 'Nice! Lift both arms together'
-                : 'Great reach!',
+                ? tr('Nice! Lift both arms together')
+                : tr('Great reach!'),
       );
     }
     if (_up && shoulder <= downAngle) {
       _up = false;
-      return RepUpdate(reps: reps, phase: 'down', feedback: 'Arms down — and up again');
+      return RepUpdate(reps: reps, phase: 'down', feedback: tr('Arms down — and up again'));
     }
     return RepUpdate(reps: reps, phase: _up ? 'up' : 'down');
   }
@@ -358,8 +364,28 @@ enum RobotGesture {
   wiggle('Both arms out', 'Wiggle');
 
   const RobotGesture(this.pose, this.action);
+
+  /// English, for the event log and the recorded voice list.
   final String pose;
   final String action;
+
+  /// [pose] in the current language.
+  String get poseText => switch (this) {
+        RobotGesture.stop => tr('Both hands up'),
+        RobotGesture.forward => tr('One hand up'),
+        RobotGesture.turnLeft => tr('Left arm out'),
+        RobotGesture.turnRight => tr('Right arm out'),
+        RobotGesture.wiggle => tr('Both arms out'),
+      };
+
+  /// [action] in the current language (shown and spoken).
+  String get actionText => switch (this) {
+        RobotGesture.stop => tr('Stop'),
+        RobotGesture.forward => tr('Come forward'),
+        RobotGesture.turnLeft => tr('Turn left'),
+        RobotGesture.turnRight => tr('Turn right'),
+        RobotGesture.wiggle => tr('Wiggle'),
+      };
 }
 
 class GestureUpdate {
@@ -441,7 +467,25 @@ enum MoodKind {
   low('A bit down');
 
   const MoodKind(this.label);
+
+  /// English, for the event log.
   final String label;
+
+  /// [label] in the current language.
+  String get shownLabel => switch (this) {
+        MoodKind.happy => tr('Happy'),
+        MoodKind.neutral => tr('Calm'),
+        MoodKind.sleepy => tr('Sleepy'),
+        MoodKind.low => tr('A bit down'),
+      };
+
+  /// "You look happy" etc., in the current language.
+  String get lookLine => switch (this) {
+        MoodKind.happy => tr('You look happy'),
+        MoodKind.neutral => tr('You look calm'),
+        MoodKind.sleepy => tr('You look sleepy'),
+        MoodKind.low => tr('You look a bit down'),
+      };
 }
 
 class FaceSample {

@@ -1,5 +1,5 @@
-// English game content. Thai and Chinese have their own files with the
-// same shape (game_content_th.dart, game_content_zh.dart).
+// English game content. Thai has its own file with the
+// same shape (game_content_th.dart).
 
 import 'package:material_ui/material_ui.dart';
 

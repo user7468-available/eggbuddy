@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../data/providers.dart';
+import '../i18n.dart';
 import 'release_info.dart';
 import 'update_service.dart';
 
@@ -55,12 +56,12 @@ Future<void> checkForUpdate(
 
   if (release == null) {
     if (manual) {
-      _snack(context, "Couldn't check for updates. Is the internet on?");
+      _snack(context, tr('Couldn\'t check for updates. Is the internet on?'));
     }
     return;
   }
   if (!isNewer(release.version, current)) {
-    if (manual) _snack(context, 'EggBuddy is up to date ($current).');
+    if (manual) _snack(context, tr('EggBuddy is up to date ({version}).', {'version': current}));
     return;
   }
   if (!manual &&
@@ -101,13 +102,15 @@ Future<bool> _askToUpdate(
       final theme = Theme.of(context);
       return AlertDialog(
         icon: const Icon(Icons.system_update_rounded, size: 48),
-        title: const Text('A new EggBuddy is ready'),
+        title: Text(tr('A new EggBuddy is ready')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Version ${release.version}  (you have $current)',
+              Text(
+                  tr('Version {version}  (you have {current})',
+                      {'version': release.version, 'current': current}),
                   style: theme.textTheme.titleMedium),
               if (notes.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -116,9 +119,8 @@ Future<bool> _askToUpdate(
               const SizedBox(height: 12),
               Text(
                 ios
-                    ? 'On iPhone, ask your helper to install the new version '
-                        'for you.'
-                    : 'Your games, stars and settings are kept.',
+                    ? tr('On iPhone, ask your helper to install the new version for you.')
+                    : tr('Your games, stars and settings are kept.'),
                 style: theme.textTheme.bodyLarge,
               ),
             ],
@@ -128,12 +130,12 @@ Future<bool> _askToUpdate(
           if (!ios)
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Later', style: TextStyle(fontSize: 18)),
+              child: Text(tr('Later'), style: const TextStyle(fontSize: 18)),
             ),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(140, 56)),
             onPressed: () => Navigator.of(context).pop(!ios),
-            child: Text(ios ? 'OK' : 'Update now',
+            child: Text(ios ? tr('OK') : tr('Update now'),
                 style: const TextStyle(fontSize: 18)),
           ),
         ],
@@ -149,7 +151,7 @@ Future<void> _downloadAndInstall(
   final url = apkUrlFor(await service.supportedAbis(), release);
   if (!context.mounted) return;
   if (url == null) {
-    _snack(context, 'This update has no file for this phone.');
+    _snack(context, tr('This update has no file for this phone.'));
     return;
   }
 
@@ -161,7 +163,7 @@ Future<void> _downloadAndInstall(
     builder: (context) => PopScope(
       canPop: false,
       child: AlertDialog(
-        title: const Text('Downloading update…'),
+        title: Text(tr('Downloading update…')),
         content: ValueListenableBuilder<double?>(
           valueListenable: progress,
           builder: (context, p, _) => Column(
@@ -169,7 +171,7 @@ Future<void> _downloadAndInstall(
             children: [
               LinearProgressIndicator(value: p, minHeight: 12),
               const SizedBox(height: 12),
-              Text(p == null ? 'Please wait' : '${(p * 100).round()}%',
+              Text(p == null ? tr('Please wait') : '${(p * 100).round()}%',
                   style: const TextStyle(fontSize: 20)),
             ],
           ),
@@ -186,7 +188,7 @@ Future<void> _downloadAndInstall(
   } catch (_) {
     navigator.pop();
     if (context.mounted) {
-      _snack(context, 'The download failed. Please try again later.');
+      _snack(context, tr('The download failed. Please try again later.'));
     }
   } finally {
     progress.dispose();

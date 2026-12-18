@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/i18n.dart';
 import '../../data/event_logger.dart';
 import '../../data/models/activity.dart';
 import '../../data/models/detection_event.dart';
@@ -18,12 +19,18 @@ import 'gemini_client.dart';
 class ActivitiesController extends AsyncNotifier<ActivityPlan> {
   final _planner = ActivityPlanner();
 
-  String _cacheKey(String userId) => 'plan_cache_$userId';
+  /// One cached plan per language, so switching language never shows an
+  /// AI plan written in the old one.
+  String _cacheKey(String userId) => appLanguage == AppLanguage.en
+      ? 'plan_cache_$userId'
+      : 'plan_cache_${userId}_${appLanguage.name}';
 
   @override
   Future<ActivityPlan> build() {
     // Re-plan when a different user signs in.
     ref.watch(authControllerProvider.select((s) => s.value?.id));
+    // ...and when the language changes, so the picks are in the new one.
+    ref.watch(languageProvider);
     return _load(force: false);
   }
 
@@ -34,7 +41,7 @@ class ActivitiesController extends AsyncNotifier<ActivityPlan> {
 
   Future<ActivityPlan> _load({required bool force}) async {
     final user = ref.read(authControllerProvider).value;
-    final name = user?.displayName ?? 'friend';
+    final name = user?.displayName ?? tr('friend');
     final now = DateTime.now();
     final history = await _history(user?.id);
     final prefs = ref.read(sharedPreferencesProvider);
@@ -59,8 +66,8 @@ class ActivitiesController extends AsyncNotifier<ActivityPlan> {
       return _planner.offlinePlan(
         now: now, name: name, history: history,
         notice: kIsWeb
-            ? 'Built-in picks (AI suggestions are in the Android app)'
-            : 'Offline picks (no Gemini key set)',
+            ? tr('Built-in picks (AI suggestions are in the Android app)')
+            : tr('Offline picks (no Gemini key set)'),
       );
     }
 
@@ -71,7 +78,7 @@ class ActivitiesController extends AsyncNotifier<ActivityPlan> {
       );
       final plan = ActivityPlanner.parseAiPlan(text, now);
       if (plan == null) {
-        throw const GeminiException('The AI answer could not be used');
+        throw GeminiException(tr('The AI answer could not be used'));
       }
       // Fill any missing kind from the offline bank.
       final have = plan.activities.map((a) => a.kind).toSet();
@@ -95,13 +102,13 @@ class ActivitiesController extends AsyncNotifier<ActivityPlan> {
       debugPrint('Gemini: $e');
       return _planner.offlinePlan(
         now: now, name: name, history: history,
-        notice: '${e.userMessage} — using offline picks',
+        notice: tr('{reason} — using offline picks', {'reason': e.userMessage}),
       );
     } catch (e) {
       debugPrint('Gemini unexpected: $e');
       return _planner.offlinePlan(
         now: now, name: name, history: history,
-        notice: 'AI unavailable — using offline picks',
+        notice: tr('AI unavailable — using offline picks'),
       );
     }
   }
@@ -140,6 +147,7 @@ class ActivitiesController extends AsyncNotifier<ActivityPlan> {
     if (completed) {
       await ref.read(eventLoggerProvider).log(
             EventType.activity,
+            // Stored text: the kind stays in English (the log translates it).
             '${a.kind.label}: ${a.title}',
             confidence: score != null ? score / 100 : 1,
             meta: {'kind': a.kind.name, 'score': score, 'source': a.source.name},
@@ -151,13 +159,13 @@ class ActivitiesController extends AsyncNotifier<ActivityPlan> {
   Future<String?> chatReply(String question, String answer) async {
     final gemini = ref.read(geminiClientProvider);
     if (gemini == null || answer.trim().isEmpty) return null;
-    final name = ref.read(authControllerProvider).value?.displayName ?? 'friend';
+    final name = ref.read(authControllerProvider).value?.displayName ?? tr('friend');
     try {
       final reply = await gemini.generate(
         'You are EggBuddy, a warm companion robot for an older adult named $name. '
         'You asked: "$question". They answered: "${answer.trim()}". '
         'Reply in 1-2 short, kind sentences, and you may ask one gentle follow-up question. '
-        'No medical advice. Plain text only.',
+        'No medical advice. Plain text only. Reply in ${aiLanguageName()}.',
         temperature: 0.8,
       );
       return reply.trim();

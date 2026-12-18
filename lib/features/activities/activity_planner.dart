@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import '../../core/i18n.dart';
 import '../../data/models/activity.dart';
 import 'offline_bank.dart';
 
@@ -21,6 +22,12 @@ List<ActivityKind> kindsFor(DayPart p) => switch (p) {
       DayPart.afternoon => [ActivityKind.memory, ActivityKind.question, ActivityKind.exercise],
       DayPart.evening => [ActivityKind.question, ActivityKind.memory, ActivityKind.exercise],
       DayPart.night => [ActivityKind.question, ActivityKind.exercise, ActivityKind.memory],
+    };
+
+/// The language the AI should write in (the one chosen in Settings).
+String aiLanguageName() => switch (appLanguage) {
+      AppLanguage.en => 'English',
+      AppLanguage.th => 'Thai',
     };
 
 /// Short summary of the user's recent history used for planning.
@@ -65,10 +72,10 @@ class ActivityPlanner {
   final Random _random;
 
   static String greetingFor(DayPart p, String name) => switch (p) {
-        DayPart.morning => 'Good morning, $name! Let\'s start the day gently.',
-        DayPart.afternoon => 'Good afternoon, $name! Time for a little brain fun.',
-        DayPart.evening => 'Good evening, $name! Let\'s relax together.',
-        DayPart.night => 'It\'s late, $name. Something calm before bed?',
+        DayPart.morning => tr('Good morning, {name}! Let\'s start the day gently.', {'name': name}),
+        DayPart.afternoon => tr('Good afternoon, {name}! Time for a little brain fun.', {'name': name}),
+        DayPart.evening => tr('Good evening, {name}! Let\'s relax together.', {'name': name}),
+        DayPart.night => tr('It\'s late, {name}. Something calm before bed?', {'name': name}),
       };
 
   /// Offline plan: one activity per kind, in time-of-day order, avoiding
@@ -101,7 +108,7 @@ class ActivityPlanner {
     if (pool.isEmpty) pool = List.of(OfflineBank.byKind(kind));
 
     if (kind == ActivityKind.exercise && part != null) {
-      final calm = {'Calm breathing', 'Evening stretch', 'Happy hands'};
+      final calm = {tr('Calm breathing'), tr('Evening stretch'), tr('Happy hands')};
       final preferCalm = part == DayPart.evening || part == DayPart.night;
       final preferred = pool.where((a) => calm.contains(a.title) == preferCalm).toList();
       if (preferred.isNotEmpty) pool = preferred;
@@ -136,7 +143,8 @@ About the user:
 - Exercise reps this week: ${history.exerciseRepsThisWeek}
 
 Rules:
-- Simple, friendly English, short sentences, no medical advice.
+- Simple, friendly ${aiLanguageName()}, short sentences, no medical advice.
+- Write every text value (greeting, title, intro, prompt, hint, words, distractors, step text) in ${aiLanguageName()}. Keep the JSON keys and the "kind" values in English.
 - Exercises must be safe and gentle, done sitting in a chair or holding a chair; 4-6 steps, 10-45 seconds each. Morning = energising, evening/night = calming.
 - Questions: one open, positive question (reminiscence, daily life or gentle brain teaser). Never about illness or loss.
 - Memory: common, concrete, easy-to-picture words. Distractors must be different from the words.
@@ -171,7 +179,7 @@ Reply with JSON only, no markdown, in this exact shape:
     if (acts.isEmpty) return null;
     final greeting = json['greeting'];
     return ActivityPlan(
-      greeting: greeting is String && greeting.trim().isNotEmpty ? greeting.trim() : 'Hello!',
+      greeting: greeting is String && greeting.trim().isNotEmpty ? greeting.trim() : tr('Hello!'),
       activities: acts,
       source: ActivitySource.ai,
       createdAt: now,

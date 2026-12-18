@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/i18n.dart';
 import '../../core/permissions.dart';
 import '../../data/event_logger.dart';
 import '../../data/models/detection_event.dart';
@@ -138,7 +139,7 @@ class RobotController extends Notifier<RobotState> {
 
     if (!await FlutterBluePlus.isSupported) {
       state = state.copyWith(
-          message: () => 'This phone does not support Bluetooth Low Energy.');
+          message: () => tr('This phone does not support Bluetooth Low Energy.'));
       return;
     }
 
@@ -155,7 +156,7 @@ class RobotController extends Notifier<RobotState> {
             .timeout(const Duration(seconds: 10));
       } catch (_) {
         state = state.copyWith(
-            message: () => 'Please turn Bluetooth on, then try again.');
+            message: () => tr('Please turn Bluetooth on, then try again.'));
         return;
       }
     }
@@ -178,7 +179,7 @@ class RobotController extends Notifier<RobotState> {
       robots.sort((a, b) => b.rssi.compareTo(a.rssi));
       state = state.copyWith(found: robots);
     }, onError: (Object e) {
-      state = state.copyWith(message: () => 'Scan failed: $e');
+      state = state.copyWith(message: () => tr('Scan failed: {error}', {'error': e}));
     });
     await _isScanningSub?.cancel();
     _isScanningSub = FlutterBluePlus.isScanning.listen((s) {
@@ -193,7 +194,8 @@ class RobotController extends Notifier<RobotState> {
         timeout: const Duration(seconds: 12),
       );
     } catch (e) {
-      state = state.copyWith(scanning: false, message: () => 'Scan failed: $e');
+      state = state.copyWith(
+          scanning: false, message: () => tr('Scan failed: {error}', {'error': e}));
     }
   }
 
@@ -251,7 +253,7 @@ class RobotController extends Notifier<RobotState> {
       state = state.copyWith(
         link: RobotLink.disconnected,
         message: () =>
-            'Could not connect. Make sure the robot is on and nearby.',
+            tr('Could not connect. Make sure the robot is on and nearby.'),
       );
     }
   }
@@ -271,7 +273,7 @@ class RobotController extends Notifier<RobotState> {
       link: RobotLink.disconnected,
       driving: () => null,
       touched: false,
-      message: () => 'Robot disconnected.',
+      message: () => tr('Robot disconnected.'),
     );
   }
 

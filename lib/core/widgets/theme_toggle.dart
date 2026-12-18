@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n.dart';
 import '../settings_controller.dart';
 
 /// One-tap switch between the light and the black theme.
@@ -16,7 +17,7 @@ class ThemeToggleButton extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Tooltip(
-      message: isDark ? 'Switch to light theme' : 'Switch to black theme',
+      message: isDark ? tr('Switch to light theme') : tr('Switch to black theme'),
       child: Material(
         color: scheme.surfaceContainerHigh,
         shape: const CircleBorder(),

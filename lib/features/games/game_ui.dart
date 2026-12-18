@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n.dart';
 import '../../core/speech.dart';
 import '../../core/theme.dart';
 import '../../core/widgets/decor.dart';
@@ -124,7 +125,7 @@ class GameScaffold extends StatelessWidget {
         toolbarHeight: 72,
         leading: IconButton(
           iconSize: 32,
-          tooltip: 'Back',
+          tooltip: tr('Back'),
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.pop(context),
         ),
@@ -139,7 +140,7 @@ class GameScaffold extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 4, 18, 32),
             children: [
               GradientHeader(
-                title: '${difficulty.label} · Level $level',
+                title: tr('{difficulty} · Level {level}', {'difficulty': difficulty.label, 'level': level}),
                 subtitle: subtitle,
                 accent: game.color,
                 icon: game.icon,
@@ -177,7 +178,8 @@ Future<GameSuggestion> finishLevel(
       await ref.read(gameProgressProvider.notifier).record(game, difficulty, level, stars);
   await ref.read(eventLoggerProvider).log(
         EventType.activity,
-        '${game.label}: ${difficulty.label} level $level',
+        // Stored text: kept in English.
+        '${game.englishLabel}: ${difficulty.englishLabel} level $level',
         confidence: score / 100,
         meta: {
           'kind': 'game',
@@ -192,10 +194,10 @@ Future<GameSuggestion> finishLevel(
     ref.read(robotControllerProvider.notifier).send(RobotCommand.wiggle);
   }
   ref.read(speechProvider.notifier).say(switch (stars) {
-    3 => 'Perfect! Three stars!',
-    2 => 'Great job! Two stars.',
-    1 => 'Well done! You passed this level.',
-    _ => 'Good try! Let\'s have another go.',
+    3 => tr('Perfect! Three stars!'),
+    2 => tr('Great job! Two stars.'),
+    1 => tr('Well done! You passed this level.'),
+    _ => tr('Good try! Let\'s have another go.'),
   });
   return suggestion;
 }
@@ -228,23 +230,25 @@ class GameResultView extends ConsumerWidget {
     final passed = stars >= 1;
     final isLast = level >= levelsPerDifficulty;
     final title = switch (stars) {
-      3 => 'Perfect!',
-      2 => 'Great job!',
-      1 => 'Well done!',
-      _ => 'Good try!',
+      3 => tr('Perfect!'),
+      2 => tr('Great job!'),
+      1 => tr('Well done!'),
+      _ => tr('Good try!'),
     };
 
     final String news;
     if (!passed) {
-      news = 'Get half right to pass. You can try as many times as you like.';
+      news = tr('Get half right to pass. You can try as many times as you like.');
     } else if (!isLast) {
-      news = 'Level ${level + 1} is open now!';
+      news = tr('Level {level} is open now!', {'level': level + 1});
     } else {
       news = difficulty.harder == null
-          ? 'You finished every Expert level. Amazing!'
+          ? tr('You finished every Expert level. Amazing!')
           : difficulty == Difficulty.hard
-          ? 'You finished all Hard levels! Expert is open now.'
-          : 'You finished all ${difficulty.label} levels!';
+          ? tr('You finished all Hard levels! Expert is open now.')
+          : difficulty == Difficulty.easy
+          ? tr('You finished all Easy levels!')
+          : tr('You finished all Medium levels!');
     }
 
     final easier = difficulty.easier;
@@ -278,7 +282,7 @@ class GameResultView extends ConsumerWidget {
                 style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
                 onPressed: () => _switchTo(context, ref, easier),
                 icon: const Icon(Icons.south_rounded),
-                label: Text('Try ${easier.label} instead'),
+                label: Text(tr('Try {difficulty} instead', {'difficulty': easier.label})),
               ),
               const SizedBox(height: 10),
             ],
@@ -287,7 +291,7 @@ class GameResultView extends ConsumerWidget {
                 style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
                 onPressed: () => _switchTo(context, ref, harder),
                 icon: const Icon(Icons.north_rounded),
-                label: Text('Ready for ${harder.label}?'),
+                label: Text(tr('Ready for {difficulty}?', {'difficulty': harder.label})),
               ),
               const SizedBox(height: 10),
             ],
@@ -296,7 +300,7 @@ class GameResultView extends ConsumerWidget {
                 style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
                 onPressed: () => openGame(context, game, difficulty, level + 1, replace: true),
                 icon: const Icon(Icons.arrow_forward_rounded, size: 30),
-                label: const Text('Next level'),
+                label: Text(tr('Next level')),
               ),
               const SizedBox(height: 10),
             ],
@@ -305,21 +309,21 @@ class GameResultView extends ConsumerWidget {
                 style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: Colors.white),
                 onPressed: () => _switchTo(context, ref, harder),
                 icon: const Icon(Icons.north_rounded),
-                label: Text('Try ${harder.label}'),
+                label: Text(tr('Try {difficulty}', {'difficulty': harder.label})),
               ),
               const SizedBox(height: 10),
             ],
             OutlinedButton.icon(
               onPressed: () => openGame(context, game, difficulty, level, replace: true),
               icon: const Icon(Icons.replay_rounded),
-              label: const Text('Play again'),
+              label: Text(tr('Play again')),
             ),
             const SizedBox(height: 10),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Done', style: TextStyle(fontSize: 18)),
+              child: Text(tr('Done'), style: const TextStyle(fontSize: 18)),
             ),
-            Text('Saved to My day',
+            Text(tr('Saved to My day'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
