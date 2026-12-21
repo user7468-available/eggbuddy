@@ -41,6 +41,7 @@ class RobotState {
     this.touchCount = 0,
     this.speed = 50,
     this.driving,
+    this.holding = false,
     this.message,
     this.permissionBlocked = false,
   });
@@ -55,6 +56,11 @@ class RobotState {
   final int touchCount;
   final int speed;
   final DriveDirection? driving;
+
+  /// A movement button (or a hand-signal nudge) is driving the robot, as
+  /// opposed to a "Face me" pulse. "Face me" turns itself off when this
+  /// goes true, so the person's own driving always wins.
+  final bool holding;
 
   /// Friendly status / error text to show the user.
   final String? message;
@@ -75,6 +81,7 @@ class RobotState {
     int? touchCount,
     int? speed,
     DriveDirection? Function()? driving,
+    bool? holding,
     String? Function()? message,
     bool? permissionBlocked,
   }) =>
@@ -89,6 +96,7 @@ class RobotState {
         touchCount: touchCount ?? this.touchCount,
         speed: speed ?? this.speed,
         driving: driving != null ? driving() : this.driving,
+        holding: holding ?? this.holding,
         message: message != null ? message() : this.message,
         permissionBlocked: permissionBlocked ?? this.permissionBlocked,
       );
@@ -265,7 +273,7 @@ class RobotController extends Notifier<RobotState> {
     _pulseStop?.cancel();
     _pulseStop = null;
     if (state.connected) await send(RobotCommand.stop);
-    state = state.copyWith(link: RobotLink.disconnected, driving: () => null);
+    state = state.copyWith(link: RobotLink.disconnected, driving: () => null, holding: false);
     await _device?.disconnect();
     _cmdChar = null;
   }
@@ -278,6 +286,7 @@ class RobotController extends Notifier<RobotState> {
     state = state.copyWith(
       link: RobotLink.disconnected,
       driving: () => null,
+      holding: false,
       touched: false,
       message: () => tr('Robot disconnected.'),
     );
@@ -342,7 +351,7 @@ class RobotController extends Notifier<RobotState> {
     _pulseStop?.cancel();
     _pulseStop = null;
     _repeat?.cancel();
-    state = state.copyWith(driving: () => dir);
+    state = state.copyWith(driving: () => dir, holding: true);
     send(DriveCommand(dir, state.speed));
     _repeat = Timer.periodic(RobotBle.repeatInterval, (_) {
       send(DriveCommand(dir, state.speed));
@@ -387,7 +396,7 @@ class RobotController extends Notifier<RobotState> {
     _pulseStop = null;
     _repeat?.cancel();
     _repeat = null;
-    state = state.copyWith(driving: () => null);
+    state = state.copyWith(driving: () => null, holding: false);
     await send(RobotCommand.stop);
   }
 

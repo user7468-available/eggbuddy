@@ -1475,4 +1475,10 @@ const stringsTh = <String, String>{
       'หันผิดทาง? สลับซ้ายขวา',
   'Works best with the robot camera. The robot turns on the spot; it does not walk to you. Raise both arms to stop it.':
       'ใช้กับกล้องหุ่นยนต์จะดีที่สุด หุ่นยนต์หมุนอยู่กับที่ ไม่เดินมาหาคุณ ยกแขนทั้งสองข้างขึ้นเพื่อให้หยุด',
+  'Turn on Face me by itself when the robot camera turns on':
+      'เปิด "หันหาฉัน" เองเมื่อเปิดกล้องหุ่นยนต์',
+  'Facing you':
+      'กำลังหันหาคุณ',
+  'Stop Face me':
+      'หยุดหันหาฉัน',
 };

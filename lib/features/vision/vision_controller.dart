@@ -53,6 +53,7 @@ class VisionState {
     this.facePoints,
     this.followOn = false,
     this.followInvert = false,
+    this.followAuto = true,
     this.follow,
   });
 
@@ -93,6 +94,10 @@ class VisionState {
   /// Turn the other way (camera or servo mounted the other way round).
   final bool followInvert;
 
+  /// Turn "Face me" on by itself when the robot camera turns on and the
+  /// robot is connected (on by default; a setting).
+  final bool followAuto;
+
   /// What "Face me" is doing now (null while it is off).
   final FollowStep? follow;
 
@@ -128,6 +133,7 @@ class VisionState {
     List<Pt>? Function()? facePoints,
     bool? followOn,
     bool? followInvert,
+    bool? followAuto,
     FollowStep? Function()? follow,
   }) =>
       VisionState(
@@ -155,6 +161,7 @@ class VisionState {
         facePoints: facePoints != null ? facePoints() : this.facePoints,
         followOn: followOn ?? this.followOn,
         followInvert: followInvert ?? this.followInvert,
+        followAuto: followAuto ?? this.followAuto,
         follow: follow != null ? follow() : this.follow,
       );
 }
@@ -191,13 +198,28 @@ class VisionController extends Notifier<VisionState> {
     });
     _counter = RepCounter.forType(ExerciseType.squat);
     var invert = false;
+    var auto = true;
     try {
-      invert = ref.read(sharedPreferencesProvider).getBool(_kFollowInvert) ?? false;
+      final prefs = ref.read(sharedPreferencesProvider);
+      invert = prefs.getBool(_kFollowInvert) ?? false;
+      auto = prefs.getBool(_kFollowAuto) ?? true;
+      // The robot camera turning on or off starts or stops MediaPipe on it.
+      ref.listen(espCamProvider.select((c) => c.status),
+          (_, s) => _onRobotEyeStatus(s));
     } catch (_) {}
-    return VisionState(followInvert: invert);
+    // The robot connecting while its camera is on starts "Face me".
+    ref.listen(robotControllerProvider.select((r) => r.connected), (_, on) {
+      if (on) checkAutoFollow();
+    });
+    // Driving with the buttons always wins over "Face me".
+    ref.listen(robotControllerProvider.select((r) => r.holding), (_, held) {
+      if (held && state.followOn) setFollow(false);
+    });
+    return VisionState(followInvert: invert, followAuto: auto);
   }
 
   static const _kFollowInvert = 'follow_invert';
+  static const _kFollowAuto = 'follow_auto';
 
   // ------------------------------------------------------------- controls
 
@@ -241,6 +263,58 @@ class VisionController extends Notifier<VisionState> {
     } catch (_) {}
   }
 
+  void setFollowAuto(bool on) {
+    state = state.copyWith(followAuto: on);
+    try {
+      ref.read(sharedPreferencesProvider).setBool(_kFollowAuto, on);
+    } catch (_) {}
+    if (on) checkAutoFollow();
+  }
+
+  /// "Face me" from the robot's own camera (Robot tab): starts MediaPipe on
+  /// the robot camera if needed, then turns "Face me" on or off.
+  Future<void> followFromRobotEye(bool on) async {
+    if (!on) {
+      setFollow(false);
+      return;
+    }
+    if (!(state.running && state.source == VisionSource.robot)) {
+      if (state.running || state.starting) stop();
+      state = state.copyWith(source: VisionSource.robot);
+      await start();
+      if (!state.running) return;
+    }
+    setFollow(true);
+  }
+
+  /// Turns "Face me" on when the auto setting is on, MediaPipe is watching
+  /// the robot camera and the robot is connected. Called when one of those
+  /// becomes true (never on every frame, so a manual Stop stays stopped).
+  void checkAutoFollow() {
+    if (!state.followAuto || state.followOn) return;
+    if (!state.running || state.source != VisionSource.robot) return;
+    if (!ref.read(robotControllerProvider).connected) return;
+    setFollow(true);
+  }
+
+  void _onRobotEyeStatus(CamStatus s) {
+    if (s == CamStatus.live) {
+      if (!state.followAuto || state.starting) return;
+      if (state.running) {
+        // Already watching (robot camera) or busy with the phone camera.
+        checkAutoFollow();
+        return;
+      }
+      state = state.copyWith(source: VisionSource.robot);
+      unawaited(start());
+    } else if (s == CamStatus.idle || s == CamStatus.error) {
+      // Robot camera turned off: stop watching it (this also stops Face me).
+      if (state.running && !state.starting && state.source == VisionSource.robot) {
+        stop();
+      }
+    }
+  }
+
   Future<void> flipCamera() async {
     state = state.copyWith(frontCamera: !state.frontCamera);
     if (state.running && state.source == VisionSource.phone) {
@@ -282,6 +356,7 @@ class VisionController extends Notifier<VisionState> {
         await _startEspCam();
       }
       state = state.copyWith(running: true, starting: false);
+      checkAutoFollow();
     } catch (e) {
       debugPrint('vision start: $e');
       _stopSources();
@@ -380,6 +455,11 @@ class VisionController extends Notifier<VisionState> {
     final cam = ref.read(espCamProvider.notifier);
     if (ref.read(espCamProvider).status != CamStatus.live) {
       await cam.start();
+      final eye = ref.read(espCamProvider);
+      if (eye.status == CamStatus.error) {
+        state = state.copyWith(error: () => eye.error);
+        throw StateError('robot camera');
+      }
     }
     _espSub = cam.frames.listen(_onEspFrame);
   }

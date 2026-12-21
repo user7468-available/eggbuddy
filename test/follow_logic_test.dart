@@ -1,5 +1,6 @@
 import 'package:egg_buddy/data/providers.dart';
 import 'package:egg_buddy/features/robot/ble_protocol.dart';
+import 'package:egg_buddy/features/robot/mjpeg.dart';
 import 'package:egg_buddy/features/robot/robot_controller.dart';
 import 'package:egg_buddy/features/vision/vision_controller.dart';
 import 'package:flutter/services.dart';
@@ -145,6 +146,116 @@ void main() {
       expect(prefs.getBool('follow_invert'), isTrue);
     });
   });
+
+  group('Robot eyes: Face me turns on by itself', () {
+    late ProviderContainer c;
+    late _FakeRobot robot;
+    late _FakeEye eye;
+
+    Future<ProviderContainer> make(Map<String, Object> prefsValues) async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(const MethodChannel('flutter_tts'), (_) async => 1);
+      // MediaPipe models "load" at once; no frames are sent in these tests.
+      messenger.setMockMethodCallHandler(const MethodChannel('eggbuddy/vision'), (_) async => null);
+      SharedPreferences.setMockInitialValues({'voice_on': false, ...prefsValues});
+      final prefs = await SharedPreferences.getInstance();
+      robot = _FakeRobot();
+      eye = _FakeEye();
+      final container = ProviderContainer(overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        robotControllerProvider.overrideWith(() => robot),
+        espCamProvider.overrideWith(() => eye),
+      ]);
+      // Keep the vision controller alive, as the app's tabs do.
+      container.listen(visionControllerProvider, (_, _) {});
+      return container;
+    }
+
+    tearDown(() => c.dispose());
+
+    VisionState v() => c.read(visionControllerProvider);
+
+    test('robot camera on + robot connected: MediaPipe starts and Face me is on', () async {
+      c = await make({});
+      robot.link(true);
+      await eye.start();
+      await pumpEventQueue();
+      expect(v().running, isTrue);
+      expect(v().source, VisionSource.robot);
+      expect(v().followOn, isTrue);
+    });
+
+    test('robot not connected yet: skeleton only, Face me starts once it connects', () async {
+      c = await make({});
+      await eye.start();
+      await pumpEventQueue();
+      expect(v().running, isTrue);
+      expect(v().followOn, isFalse);
+      robot.link(true);
+      expect(v().followOn, isTrue);
+    });
+
+    test('setting off: the robot camera alone does not start anything', () async {
+      c = await make({'follow_auto': false});
+      expect(v().followAuto, isFalse);
+      robot.link(true);
+      await eye.start();
+      await pumpEventQueue();
+      expect(v().running, isFalse);
+      expect(v().followOn, isFalse);
+      // The Robot tab switch still turns it on by hand.
+      await c.read(visionControllerProvider.notifier).followFromRobotEye(true);
+      expect(v().running, isTrue);
+      expect(v().source, VisionSource.robot);
+      expect(v().followOn, isTrue);
+    });
+
+    test('turning the robot camera off stops MediaPipe and Face me', () async {
+      c = await make({});
+      robot.link(true);
+      await eye.start();
+      await pumpEventQueue();
+      expect(v().followOn, isTrue);
+      eye.stop();
+      expect(v().running, isFalse);
+      expect(v().followOn, isFalse);
+      expect(robot.calls.last, 'stopPulse');
+    });
+
+    test('driving with the buttons turns Face me off, and it stays off', () async {
+      c = await make({});
+      robot.link(true);
+      await eye.start();
+      await pumpEventQueue();
+      expect(v().followOn, isTrue);
+      robot.hold(true);
+      expect(v().followOn, isFalse);
+      robot.hold(false);
+      // Nothing new happened, so a manual stop is not undone.
+      expect(v().followOn, isFalse);
+      c.read(visionControllerProvider.notifier).checkAutoFollow();
+      expect(v().followOn, isTrue, reason: 'opening the tab again re-checks it');
+    });
+
+    test('the setting is remembered', () async {
+      c = await make({});
+      c.read(visionControllerProvider.notifier).setFollowAuto(false);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('follow_auto'), isFalse);
+    });
+  });
+}
+
+class _FakeEye extends EspCamController {
+  @override
+  CamState build() => const CamState(url: 'http://192.168.4.1:81/stream');
+
+  @override
+  Future<void> start() async => state = state.copyWith(status: CamStatus.live);
+
+  @override
+  void stop() => state = state.copyWith(status: CamStatus.idle, fps: 0);
 }
 
 class _FakeRobot extends RobotController {
@@ -152,6 +263,11 @@ class _FakeRobot extends RobotController {
 
   @override
   RobotState build() => const RobotState();
+
+  void link(bool on) => state = state.copyWith(
+      link: on ? RobotLink.connected : RobotLink.disconnected);
+
+  void hold(bool on) => state = state.copyWith(holding: on);
 
   @override
   void pulse(DriveDirection dir, int speed, {Duration length = const Duration(milliseconds: 300)}) =>

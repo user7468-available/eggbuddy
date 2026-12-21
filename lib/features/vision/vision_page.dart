@@ -39,9 +39,12 @@ class _VisionPageState extends ConsumerState<VisionPage> {
       if (tab != HomeTab.vision && v.running && v.source == VisionSource.phone) {
         ref.read(visionControllerProvider.notifier).stop();
       }
-      // "Face me" only runs while this tab is open.
-      if (tab != HomeTab.vision && v.followOn) {
+      // "Face me" only runs while the Vision or Robot tab is open.
+      final camTab = tab == HomeTab.vision || tab == HomeTab.robot;
+      if (!camTab && v.followOn) {
         ref.read(visionControllerProvider.notifier).setFollow(false);
+      } else if (camTab) {
+        ref.read(visionControllerProvider.notifier).checkAutoFollow();
       }
     });
     ref.listen(visionControllerProvider.select((s) => s.fallAlert), (_, alert) {
@@ -427,6 +430,7 @@ class VisionFullScreen extends ConsumerWidget {
           label: tr('Reset'),
           onPressed: v.starting || !v.running ? null : ctrl.restart,
         ),
+        if (robotCam) FollowOverlayButton(state: v),
         if (!robotCam)
           OverlayButton(
             icon: Icons.cameraswitch_rounded,
@@ -759,6 +763,36 @@ class _MoodCard extends ConsumerWidget {
   }
 }
 
+/// What "Face me" is doing, in words (null while it is off).
+String? followStatusText(VisionState state, {required bool connected}) {
+  if (!state.followOn) return null;
+  if (!connected) return tr('Connect the robot first');
+  if (!state.running) return tr('Start the camera to begin');
+  return switch (state.follow?.status) {
+    FollowStatus.turningLeft => tr('Turning left…'),
+    FollowStatus.turningRight => tr('Turning right…'),
+    FollowStatus.lost || null => tr('I can\'t see you, so I stay still'),
+    FollowStatus.centred => tr('You are in the middle'),
+  };
+}
+
+/// "Turn Face me on by itself" setting, shared by the Vision and Robot tabs.
+class FollowAutoSwitch extends ConsumerWidget {
+  const FollowAutoSwitch({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on = ref.watch(visionControllerProvider.select((v) => v.followAuto));
+    return SwitchListTile(
+      key: const Key('follow-auto'),
+      contentPadding: EdgeInsets.zero,
+      title: Text(tr('Turn on Face me by itself when the robot camera turns on')),
+      value: on,
+      onChanged: ref.read(visionControllerProvider.notifier).setFollowAuto,
+    );
+  }
+}
+
 /// "Face me": the robot turns on the spot to keep the person in the middle
 /// of the picture (one motor, so it turns but does not walk).
 class _FollowCard extends ConsumerWidget {
@@ -770,19 +804,7 @@ class _FollowCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final ctrl = ref.read(visionControllerProvider.notifier);
     final connected = ref.watch(robotControllerProvider.select((r) => r.connected));
-    final step = state.follow;
-    final status = !state.followOn
-        ? null
-        : !connected
-            ? tr('Connect the robot first')
-            : !state.running
-                ? tr('Start the camera to begin')
-                : switch (step?.status) {
-                    FollowStatus.turningLeft => tr('Turning left…'),
-                    FollowStatus.turningRight => tr('Turning right…'),
-                    FollowStatus.lost || null => tr('I can\'t see you, so I stay still'),
-                    FollowStatus.centred => tr('You are in the middle'),
-                  };
+    final status = followStatusText(state, connected: connected);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -817,6 +839,7 @@ class _FollowCard extends ConsumerWidget {
               value: state.followInvert,
               onChanged: ctrl.setFollowInvert,
             ),
+            const FollowAutoSwitch(),
             Text(
               tr('Works best with the robot camera. The robot turns on the spot; it does not walk to you. Raise both arms to stop it.'),
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),

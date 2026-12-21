@@ -9,6 +9,8 @@ import '../../core/widgets/decor.dart';
 import '../../core/widgets/egg_mascot.dart';
 import '../../core/widgets/web_notice.dart';
 import '../home/home_shell.dart';
+import '../vision/vision_controller.dart';
+import '../vision/vision_page.dart';
 import 'ble_protocol.dart';
 import 'fullscreen_kit.dart';
 import 'mjpeg.dart';
@@ -63,7 +65,7 @@ class RobotPage extends ConsumerWidget {
         if (!robot.connected) const _ConnectCard() else const _ConnectedCard(),
         const SizedBox(height: 22),
         SectionTitle(tr('Robot eyes'), color: EggColors.robot),
-        const CamCard(),
+        const _RobotEyes(),
         const SizedBox(height: 22),
         SectionTitle(tr('Drive'), color: EggColors.robot),
         const _DriveCard(),
@@ -271,6 +273,85 @@ class _ConnectedCard extends ConsumerWidget {
   }
 }
 
+/// Skeleton and "Face me" chip drawn over the robot camera while MediaPipe
+/// is watching it (null otherwise).
+Widget? robotEyeOverlay(VisionState v) {
+  if (!v.running || v.source != VisionSource.robot) return null;
+  return Stack(
+    fit: StackFit.expand,
+    children: [
+      skeletonOverlay(v),
+      if (v.followOn)
+        Positioned(
+          left: 12,
+          bottom: 12,
+          child: OverlayChip(
+            key: const Key('eye-follow-chip'),
+            color: const Color(0xCCF59E0B),
+            child: Text(tr('Facing you'),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          ),
+        ),
+    ],
+  );
+}
+
+/// Robot eyes with MediaPipe: the skeleton over the picture and "Face me",
+/// which turns the robot to keep the person in the middle.
+class _RobotEyes extends ConsumerWidget {
+  const _RobotEyes();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(visionControllerProvider);
+    final vision = ref.read(visionControllerProvider.notifier);
+    final connected = ref.watch(robotControllerProvider.select((r) => r.connected));
+    final status = followStatusText(v, connected: connected);
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CamCard(overlay: robotEyeOverlay(v)),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SwitchListTile(
+                  key: const Key('robot-follow-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.center_focus_strong_rounded, size: 30),
+                  title: Text(tr('Face me'), style: const TextStyle(fontSize: 20)),
+                  subtitle: Text(tr('The robot turns to keep you in the middle of the picture')),
+                  value: v.followOn,
+                  // MediaPipe runs only in the phone app.
+                  onChanged: kIsWeb || v.starting ? null : vision.followFromRobotEye,
+                ),
+                if (status != null) ...[
+                  Text(status,
+                      key: const Key('robot-follow-status'),
+                      style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    key: const Key('robot-follow-stop'),
+                    style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),
+                    onPressed: () => vision.setFollow(false),
+                    icon: const Icon(Icons.stop_rounded, size: 28),
+                    label: Text(tr('Stop')),
+                  ),
+                ],
+                const FollowAutoSwitch(),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Live ESP32-CAM view with play/stop and address editing. Reused by Vision.
 class CamCard extends ConsumerWidget {
   const CamCard({super.key, this.overlay, this.onFullScreen, this.onReset});
@@ -455,13 +536,18 @@ class RobotCamFullScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cam = ref.watch(espCamProvider);
     final ctrl = ref.read(espCamProvider.notifier);
+    final v = ref.watch(visionControllerProvider);
+    final overlay = robotEyeOverlay(v);
     final on = cam.status == CamStatus.live || cam.status == CamStatus.connecting;
     return CameraFullScreen(
       forceLandscape: true,
       picture: AspectRatio(
         aspectRatio: 4 / 3,
         child: cam.frame != null && cam.status == CamStatus.live
-            ? Image.memory(cam.frame!, gaplessPlayback: true, fit: BoxFit.contain)
+            ? Stack(fit: StackFit.expand, children: [
+                Image.memory(cam.frame!, gaplessPlayback: true, fit: BoxFit.contain),
+                ?overlay,
+              ])
             : Center(
                 child: cam.status == CamStatus.connecting
                     ? const CircularProgressIndicator(color: Colors.white)
@@ -489,7 +575,28 @@ class RobotCamFullScreen extends ConsumerWidget {
           label: tr('Reset'),
           onPressed: ctrl.restart,
         ),
+        FollowOverlayButton(state: v),
       ],
+    );
+  }
+}
+
+/// Full-screen "Face me" on/off button (robot camera only).
+class FollowOverlayButton extends ConsumerWidget {
+  const FollowOverlayButton({super.key, required this.state});
+  final VisionState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final vision = ref.read(visionControllerProvider.notifier);
+    return OverlayButton(
+      key: const Key('fs-follow-toggle'),
+      icon: Icons.center_focus_strong_rounded,
+      label: state.followOn ? tr('Stop Face me') : tr('Face me'),
+      color: state.followOn ? const Color(0xFFF59E0B) : null,
+      onPressed: kIsWeb || state.starting
+          ? null
+          : () => vision.followFromRobotEye(!state.followOn),
     );
   }
 }
