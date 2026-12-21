@@ -17,6 +17,8 @@ import '../../data/models/detection_event.dart';
 import '../robot/ble_protocol.dart';
 import '../robot/mjpeg.dart';
 import '../robot/robot_controller.dart';
+import '../../data/providers.dart';
+import 'follow_logic.dart';
 import 'pose_logic.dart';
 
 enum VisionSource { phone, robot }
@@ -49,6 +51,9 @@ class VisionState {
     this.debug,
     this.hands = const [],
     this.facePoints,
+    this.followOn = false,
+    this.followInvert = false,
+    this.follow,
   });
 
   final VisionSource source;
@@ -82,6 +87,15 @@ class VisionState {
   /// 478 MediaPipe face points, for drawing.
   final List<Pt>? facePoints;
 
+  /// "Face me": the robot turns to keep the person in the middle.
+  final bool followOn;
+
+  /// Turn the other way (camera or servo mounted the other way round).
+  final bool followInvert;
+
+  /// What "Face me" is doing now (null while it is off).
+  final FollowStep? follow;
+
   EggMood get eggMood => switch (mood?.mood) {
         MoodKind.happy => EggMood.happy,
         MoodKind.sleepy => EggMood.sleepy,
@@ -112,6 +126,9 @@ class VisionState {
     String? Function()? debug,
     List<HandPts>? hands,
     List<Pt>? Function()? facePoints,
+    bool? followOn,
+    bool? followInvert,
+    FollowStep? Function()? follow,
   }) =>
       VisionState(
         source: source ?? this.source,
@@ -136,6 +153,9 @@ class VisionState {
         debug: debug != null ? debug() : this.debug,
         hands: hands ?? this.hands,
         facePoints: facePoints != null ? facePoints() : this.facePoints,
+        followOn: followOn ?? this.followOn,
+        followInvert: followInvert ?? this.followInvert,
+        follow: follow != null ? follow() : this.follow,
       );
 }
 
@@ -153,6 +173,8 @@ class VisionController extends Notifier<VisionState> {
   RepCounter? _counter;
   final _fall = FallDetector();
   final _gestures = GestureRecognizer();
+  final _follower = PersonFollower();
+  final _followStop = GestureRecognizer();
   final _moodEstimator = MoodEstimator();
   MoodKind? _loggedMood;
   DateTime _loggedMoodAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -168,8 +190,14 @@ class VisionController extends Notifier<VisionState> {
       if (_modelsReady != null) unawaited(EggbuddyVision.close().catchError((_) {}));
     });
     _counter = RepCounter.forType(ExerciseType.squat);
-    return const VisionState();
+    var invert = false;
+    try {
+      invert = ref.read(sharedPreferencesProvider).getBool(_kFollowInvert) ?? false;
+    } catch (_) {}
+    return VisionState(followInvert: invert);
   }
+
+  static const _kFollowInvert = 'follow_invert';
 
   // ------------------------------------------------------------- controls
 
@@ -193,6 +221,25 @@ class VisionController extends Notifier<VisionState> {
 
   void setGestures(bool on) => state = state.copyWith(
       gesturesOn: on, gestureCandidate: () => null, gestureProgress: 0);
+
+  /// Turns "Face me" on or off. Off always stops the robot.
+  void setFollow(bool on) {
+    if (on == state.followOn) return;
+    _follower.reset();
+    _followStop.update(Body(const {}, DateTime.now()));
+    state = state.copyWith(followOn: on, follow: () => null);
+    if (!on) ref.read(robotControllerProvider.notifier).stopPulse();
+    ref.read(speechProvider.notifier).say(on
+        ? tr('I will turn to face you. Raise both arms to stop me.')
+        : tr('Face me is off.'));
+  }
+
+  void setFollowInvert(bool on) {
+    state = state.copyWith(followInvert: on);
+    try {
+      ref.read(sharedPreferencesProvider).setBool(_kFollowInvert, on);
+    } catch (_) {}
+  }
 
   Future<void> flipCamera() async {
     state = state.copyWith(frontCamera: !state.frontCamera);
@@ -259,6 +306,7 @@ class VisionController extends Notifier<VisionState> {
 
   void stop() {
     _stopSources();
+    if (state.followOn) setFollow(false);
     state = state.copyWith(
       running: false,
       starting: false,
@@ -443,7 +491,12 @@ class VisionController extends Notifier<VisionState> {
     }
   }
 
+  /// Feeds one camera result in, as a frame would (tests only).
+  @visibleForTesting
+  void debugHandleBody(Body? body) => _handleBody(body);
+
   void _handleBody(Body? body) {
+    _updateFollow(body);
     var next = state.copyWith(body: () => body);
     if (body == null) {
       state = next.copyWith(gestureCandidate: () => null, gestureProgress: 0);
@@ -483,8 +536,10 @@ class VisionController extends Notifier<VisionState> {
       final fall = _fall.update(body);
       if (fall != null) {
         next = next.copyWith(fallAlert: () => fall);
+        if (state.followOn) setFollow(false);
+        next = next.copyWith(followOn: false, follow: () => null);
         ref.read(speechProvider.notifier).say(tr('Are you okay? Tap I am OK if you are fine.'));
-        ref.read(robotControllerProvider.notifier).send(RobotCommand.stop);
+        ref.read(robotControllerProvider.notifier).stopDrive();
       }
     }
 
@@ -498,6 +553,8 @@ class VisionController extends Notifier<VisionState> {
       if (g.fired != null) {
         next = next.copyWith(lastGesture: () => g.fired);
         _runGesture(g.fired!);
+        // The stop signal also turns "Face me" off.
+        next = next.copyWith(followOn: state.followOn, follow: () => state.follow);
       }
     }
     state = next;
@@ -507,6 +564,7 @@ class VisionController extends Notifier<VisionState> {
     final robot = ref.read(robotControllerProvider.notifier);
     switch (g) {
       case RobotGesture.stop:
+        if (state.followOn) setFollow(false);
         robot.stopDrive();
       case RobotGesture.forward:
         robot.nudge(DriveDirection.forward);
@@ -525,6 +583,28 @@ class VisionController extends Notifier<VisionState> {
           source: _eventSource,
           meta: {'robotConnected': ref.read(robotControllerProvider).connected},
         );
+  }
+
+  /// "Face me": one short turn per camera frame towards the person.
+  void _updateFollow(Body? body) {
+    if (!state.followOn) return;
+    final robot = ref.read(robotControllerProvider.notifier);
+    // Both arms up for 1 s stops it (also when hand signals are off).
+    if (body != null && !state.gesturesOn &&
+        _followStop.update(body).fired == RobotGesture.stop) {
+      setFollow(false);
+      robot.stopDrive();
+      return;
+    }
+    final step = _follower.update(body, body?.time ?? DateTime.now(),
+        invert: state.followInvert);
+    final turn = step.turn;
+    if (turn != null) {
+      robot.pulse(turn, step.speed);
+    } else {
+      robot.stopPulse();
+    }
+    state = state.copyWith(follow: () => step);
   }
 
   void _handleFace(MpFace f, DateTime now) {

@@ -1451,4 +1451,28 @@ const stringsTh = <String, String>{
       'เคล็ดลับ: อยากให้เสียงโทรศัพท์ฟังเป็นธรรมชาติขึ้น ไปที่ การตั้งค่า iPhone > การช่วยการเข้าถึง > เนื้อหาที่พูด > เสียง แล้วดาวน์โหลดเสียงแบบ "คุณภาพสูง" (Enhanced)',
   'Tip: for a more natural phone voice, open phone Settings > Text-to-speech and install the high-quality voice for your language.':
       'เคล็ดลับ: อยากให้เสียงโทรศัพท์ฟังเป็นธรรมชาติขึ้น ไปที่ การตั้งค่าโทรศัพท์ > การอ่านออกเสียงข้อความ (Text-to-speech) แล้วติดตั้งเสียงคุณภาพสูงของภาษาที่ใช้',
+  'I will turn to face you. Raise both arms to stop me.':
+      'ฉันจะหันหาคุณนะ ยกแขนทั้งสองข้างขึ้นถ้าอยากให้หยุด',
+  'Face me is off.':
+      'ปิดโหมดหันหาฉันแล้ว',
+  'Face me':
+      'หันหาฉัน',
+  'Face me is on':
+      'เปิดโหมดหันหาฉัน',
+  'Start the camera to begin':
+      'กดเริ่มกล้องก่อนนะ',
+  'Turning left…':
+      'กำลังหันซ้าย…',
+  'Turning right…':
+      'กำลังหันขวา…',
+  'I can\'t see you, so I stay still':
+      'ไม่เห็นคุณ หุ่นยนต์จึงอยู่นิ่ง ๆ',
+  'You are in the middle':
+      'คุณอยู่ตรงกลางแล้ว',
+  'The robot turns to keep you in the middle of the picture':
+      'หุ่นยนต์จะหันตามให้คุณอยู่กลางภาพเสมอ',
+  'Turns the wrong way? Swap left and right':
+      'หันผิดทาง? สลับซ้ายขวา',
+  'Works best with the robot camera. The robot turns on the spot; it does not walk to you. Raise both arms to stop it.':
+      'ใช้กับกล้องหุ่นยนต์จะดีที่สุด หุ่นยนต์หมุนอยู่กับที่ ไม่เดินมาหาคุณ ยกแขนทั้งสองข้างขึ้นเพื่อให้หยุด',
 };

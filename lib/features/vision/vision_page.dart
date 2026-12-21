@@ -16,6 +16,7 @@ import '../robot/fullscreen_kit.dart';
 import '../robot/mjpeg.dart';
 import '../robot/robot_controller.dart';
 import '../robot/robot_page.dart';
+import 'follow_logic.dart';
 import 'pose_logic.dart';
 import 'vision_controller.dart';
 
@@ -37,6 +38,10 @@ class _VisionPageState extends ConsumerState<VisionPage> {
       final v = ref.read(visionControllerProvider);
       if (tab != HomeTab.vision && v.running && v.source == VisionSource.phone) {
         ref.read(visionControllerProvider.notifier).stop();
+      }
+      // "Face me" only runs while this tab is open.
+      if (tab != HomeTab.vision && v.followOn) {
+        ref.read(visionControllerProvider.notifier).setFollow(false);
       }
     });
     ref.listen(visionControllerProvider.select((s) => s.fallAlert), (_, alert) {
@@ -120,6 +125,9 @@ class _VisionPageState extends ConsumerState<VisionPage> {
         const SizedBox(height: 22),
         SectionTitle(tr('How you look'), color: EggColors.vision),
         _MoodCard(state: v),
+        const SizedBox(height: 22),
+        SectionTitle(tr('Face me'), color: EggColors.vision),
+        _FollowCard(state: v),
         const SizedBox(height: 22),
         SectionTitle(tr('Hand signals'), color: EggColors.vision),
         _GestureCard(state: v),
@@ -343,6 +351,7 @@ Widget skeletonOverlay(VisionState state) => CustomPaint(
               frontCamera: state.frontCamera,
             ),
         good: state.lastRepGood,
+        followX: state.followOn ? (state.follow?.x ?? -1) : null,
       ),
     );
 
@@ -402,6 +411,8 @@ class VisionFullScreen extends ConsumerWidget {
           ),
         if (v.mood != null)
           OverlayChip(child: Text(v.mood!.mood.shownLabel)),
+        if (v.followOn)
+          OverlayChip(key: const Key('fs-follow'), child: Text(tr('Face me is on'))),
       ],
       actions: [
         OverlayButton(
@@ -451,8 +462,13 @@ class SkeletonPainter extends CustomPainter {
     required this.good,
     this.hands = const [],
     this.face,
+    this.followX,
   });
   final Body? body;
+
+  /// "Face me" is on: where the person is (0-1), or a negative value when
+  /// nobody is seen. Draws the middle band the robot aims for.
+  final double? followX;
 
   /// MediaPipe hands (21 points each) and face (478 points).
   final List<HandPts> hands;
@@ -478,6 +494,7 @@ class SkeletonPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     Offset o(Pt p) => Offset((mirror ? 1 - p.x : p.x) * size.width, p.y * size.height);
+    _paintFollow(canvas, size);
     _paintFace(canvas, o);
     _paintHands(canvas, o);
     final b = body;
@@ -526,6 +543,29 @@ class SkeletonPainter extends CustomPainter {
     }
   }
 
+  void _paintFollow(Canvas canvas, Size size) {
+    final x = followX;
+    if (x == null) return;
+    // The robot stands still while the person is inside this band.
+    const half = 0.15;
+    canvas.drawRect(
+      Rect.fromLTRB((0.5 - half) * size.width, 0, (0.5 + half) * size.width, size.height),
+      Paint()..color = const Color(0x22FFFFFF),
+    );
+    final mid = Paint()
+      ..color = const Color(0x99FFFFFF)
+      ..strokeWidth = 2;
+    canvas.drawLine(Offset(size.width / 2, 0), Offset(size.width / 2, size.height), mid);
+    if (x < 0) return;
+    final px = (mirror ? 1 - x : x) * size.width;
+    final ring = Paint()
+      ..color = const Color(0xFFFFB300)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5;
+    canvas.drawCircle(Offset(px, size.height * 0.12), 16, ring);
+    canvas.drawLine(Offset(px, size.height * 0.12 + 16), Offset(px, size.height), ring..strokeWidth = 3);
+  }
+
   void _paintFace(Canvas canvas, Offset Function(Pt) o) {
     final f = face;
     if (f == null || f.length < faceLandmarkCount) return;
@@ -566,7 +606,8 @@ class SkeletonPainter extends CustomPainter {
       old.mirror != mirror ||
       old.good != good ||
       old.hands != hands ||
-      old.face != face;
+      old.face != face ||
+      old.followX != followX;
 }
 
 class _ExerciseCard extends ConsumerWidget {
@@ -710,6 +751,75 @@ class _MoodCard extends ConsumerWidget {
               subtitle: Text(tr('Count reps and give tips out loud')),
               value: voiceOn,
               onChanged: ref.read(speechProvider.notifier).setEnabled,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Face me": the robot turns on the spot to keep the person in the middle
+/// of the picture (one motor, so it turns but does not walk).
+class _FollowCard extends ConsumerWidget {
+  const _FollowCard({required this.state});
+  final VisionState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final ctrl = ref.read(visionControllerProvider.notifier);
+    final connected = ref.watch(robotControllerProvider.select((r) => r.connected));
+    final step = state.follow;
+    final status = !state.followOn
+        ? null
+        : !connected
+            ? tr('Connect the robot first')
+            : !state.running
+                ? tr('Start the camera to begin')
+                : switch (step?.status) {
+                    FollowStatus.turningLeft => tr('Turning left…'),
+                    FollowStatus.turningRight => tr('Turning right…'),
+                    FollowStatus.lost || null => tr('I can\'t see you, so I stay still'),
+                    FollowStatus.centred => tr('You are in the middle'),
+                  };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SwitchListTile(
+              key: const Key('follow-switch'),
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.center_focus_strong_rounded, size: 30),
+              title: Text(tr('Face me'), style: const TextStyle(fontSize: 20)),
+              subtitle: Text(tr('The robot turns to keep you in the middle of the picture')),
+              value: state.followOn,
+              onChanged: ctrl.setFollow,
+            ),
+            if (status != null) ...[
+              const SizedBox(height: 6),
+              Text(status, key: const Key('follow-status'), style: theme.textTheme.titleMedium),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                key: const Key('follow-stop'),
+                style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error),
+                onPressed: () => ctrl.setFollow(false),
+                icon: const Icon(Icons.stop_rounded, size: 28),
+                label: Text(tr('Stop')),
+              ),
+            ],
+            SwitchListTile(
+              key: const Key('follow-invert'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr('Turns the wrong way? Swap left and right')),
+              value: state.followInvert,
+              onChanged: ctrl.setFollowInvert,
+            ),
+            Text(
+              tr('Works best with the robot camera. The robot turns on the spot; it does not walk to you. Raise both arms to stop it.'),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ],
         ),

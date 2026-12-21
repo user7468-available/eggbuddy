@@ -103,6 +103,7 @@ class RobotController extends Notifier<RobotState> {
   StreamSubscription<BluetoothConnectionState>? _connSub;
   StreamSubscription<List<int>>? _notifySub;
   Timer? _repeat;
+  Timer? _pulseStop;
   bool _writing = false;
 
   final _events = StreamController<RobotEvent>.broadcast();
@@ -114,6 +115,7 @@ class RobotController extends Notifier<RobotState> {
   RobotState build() {
     ref.onDispose(() {
       _repeat?.cancel();
+      _pulseStop?.cancel();
       _scanSub?.cancel();
       _isScanningSub?.cancel();
       _connSub?.cancel();
@@ -260,6 +262,8 @@ class RobotController extends Notifier<RobotState> {
 
   Future<void> disconnect() async {
     _repeat?.cancel();
+    _pulseStop?.cancel();
+    _pulseStop = null;
     if (state.connected) await send(RobotCommand.stop);
     state = state.copyWith(link: RobotLink.disconnected, driving: () => null);
     await _device?.disconnect();
@@ -268,6 +272,8 @@ class RobotController extends Notifier<RobotState> {
 
   void _onLinkLost() {
     _repeat?.cancel();
+    _pulseStop?.cancel();
+    _pulseStop = null;
     _cmdChar = null;
     state = state.copyWith(
       link: RobotLink.disconnected,
@@ -333,6 +339,8 @@ class RobotController extends Notifier<RobotState> {
 
   /// Start moving and keep re-sending while the button is held.
   void startDrive(DriveDirection dir) {
+    _pulseStop?.cancel();
+    _pulseStop = null;
     _repeat?.cancel();
     state = state.copyWith(driving: () => dir);
     send(DriveCommand(dir, state.speed));
@@ -350,7 +358,33 @@ class RobotController extends Notifier<RobotState> {
     if (state.driving == dir) await stopDrive();
   }
 
+  /// A short turn for "Face me": moves for [length], then stops unless
+  /// another pulse arrives first. Each camera frame sends one, so with a
+  /// slow camera the robot turns a little, waits for the next picture and
+  /// never runs on blind. Does nothing while a movement button is held.
+  void pulse(DriveDirection dir, int speed,
+      {Duration length = const Duration(milliseconds: 300)}) {
+    if (!state.connected || _repeat != null) return;
+    _pulseStop?.cancel();
+    if (state.driving != dir) state = state.copyWith(driving: () => dir);
+    send(DriveCommand(dir, speed));
+    _pulseStop = Timer(length, () {
+      _pulseStop = null;
+      if (_repeat == null) stopDrive();
+    });
+  }
+
+  /// Ends a running [pulse] at once.
+  Future<void> stopPulse() async {
+    if (_pulseStop == null) return;
+    _pulseStop!.cancel();
+    _pulseStop = null;
+    if (_repeat == null) await stopDrive();
+  }
+
   Future<void> stopDrive() async {
+    _pulseStop?.cancel();
+    _pulseStop = null;
     _repeat?.cancel();
     _repeat = null;
     state = state.copyWith(driving: () => null);
