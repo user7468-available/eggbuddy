@@ -33,7 +33,7 @@ The APKs must always be signed with the same key (repo secret `ANDROID_KEYSTORE_
 
 | | |
 |---|---|
-| **Robot** | Finds the ESP32 robot over Bluetooth, hold-to-move buttons, head-pat (touch) events, live ESP32-CAM video |
+| **Robot** | Finds the ESP32 robot over Bluetooth, hold-to-move buttons, head-pat (touch) events, live ESP32-CAM video with the MediaPipe skeleton; "Face me" turns on by itself when the robot camera is on and the robot is connected (setting) |
 | **Vision** | On-device Google MediaPipe (whole-body skeleton): counts sit-to-stand and arm-raise reps with form tips, estimates mood, arm signals drive the robot, "Face me" (the robot turns to keep the person in the middle of its camera), fall watch |
 | **My day** | Every detection is saved locally and shown as a timeline, a day/week chart and a mood chart |
 | **Play** | Daily questions, memory games and guided chair exercises, picked by time of day and history (Gemini free tier, with a built-in offline bank) |
