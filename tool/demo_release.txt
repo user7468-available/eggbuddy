@@ -1,5 +1,5 @@
 # Read by .github/workflows/publish-demo.yml. Change and push to publish.
-TAG=demo-1.4.1
-TITLE=EggBuddy Demo 2 (voice)
-ANDROID_RUN=50274324764
-IOS_RUN=50274362391
+TAG=demo-1.4.2
+TITLE=EggBuddy Demo 3 (Face me)
+ANDROID_RUN=50767485301
+IOS_RUN=50767491632
