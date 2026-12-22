@@ -1,5 +1,3 @@
-- Full screen camera has a new night background instead of plain black.
-- Smaller see-through buttons that stay out of the picture, and fade after 4 seconds. Tap the picture to bring them back.
-- Phone camera stays upright, so the picture no longer gets stuck sideways. Drive buttons only show for the robot camera.
-- Fewer false "Are you okay?" alerts: a fall alert now needs you to have been standing first.
-- "I need help" button is easier to read.
+- New brain game: Tap in order. Big tiles in a jumble: tap 1, 2, 3… in the right order. Hard mode mixes numbers and letters (1, A, 2, B…).
+- No clock and no rush: a wrong tap just turns orange, and after two tries the right tile lights up.
+- EggBuddy reads the next number out loud. Find it first on the Play tab.
