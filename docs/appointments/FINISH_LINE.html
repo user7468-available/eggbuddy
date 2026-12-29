@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finish line – EggBuddy: Doctor appointments</title>
+<style>
+  :root{
+    --pri:#D97706; --pri-soft:#FFF1D6; --ink:#1d2330; --muted:#6b7280;
+    --line:#e5e7eb; --bg:#FFF8EC; --warn:#b45309; --warn-soft:#fef3c7;
+    --bad:#b91c1c; --bad-soft:#fee2e2; --ok:#15803d; --ok-soft:#dcfce7;
+    --info:#1d4ed8; --info-soft:#dbeafe;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai","Leelawadee UI",sans-serif}
+  a{color:inherit;text-decoration:none}
+
+  /* ---------- page chrome ---------- */
+  .top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);
+    padding:12px 24px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .top h1{font-size:18px;margin:0}
+  .top .hint{color:var(--muted);font-size:14px}
+  .tabs{display:flex;gap:8px;margin-left:auto}
+  .tab{padding:8px 16px;border-radius:999px;border:1px solid var(--line);font-weight:600;font-size:15px}
+  body:has(.screen.patient:target) .tab-p,
+  body:not(:has(.screen:target)) .tab-p,
+  body:has(.screen.doctor:target) .tab-d,
+  body:has(.screen.admin:target) .tab-a{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  /* ---------- screen switching (pure CSS, :target) ---------- */
+  .screen{display:none;justify-content:center;align-items:flex-start;gap:36px;padding:28px 24px;flex-wrap:wrap}
+  .screen:target{display:flex}
+  .screen{scroll-margin-top:120px}
+  body:not(:has(.screen:target)) #p-home{display:flex}
+
+  /* ---------- phone ---------- */
+  .phone{width:390px;height:812px;background:#fff;border:12px solid #111;border-radius:46px;
+    display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.18);font-size:18px}
+  .status{height:34px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:13px;font-weight:600}
+  .appbar{display:flex;align-items:center;gap:10px;padding:8px 16px 12px;border-bottom:1px solid var(--line)}
+  .appbar h2{font-size:22px;margin:0;flex:1}
+  .back{font-size:26px;line-height:1;padding:2px 8px 2px 0}
+  .lang{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap}
+  .lang b{color:var(--pri)}
+  .content{flex:1;overflow-y:auto;padding:16px}
+  .nav{display:flex;border-top:1px solid var(--line);background:#fafafa}
+  .nav a{flex:1;text-align:center;font-size:12.5px;padding:8px 2px 10px;color:var(--muted);line-height:1.25}
+  .nav a i{display:block;font-style:normal;font-size:22px}
+  .nav a.on{color:var(--pri);font-weight:700}
+
+  /* ---------- components ---------- */
+  .btn{display:block;width:100%;text-align:center;background:var(--pri);color:#fff;font-weight:700;
+    font-size:19px;padding:16px;border-radius:14px;margin-top:12px}
+  .btn.ghost{background:#fff;color:var(--pri);border:2px solid var(--pri)}
+  .btn.danger{background:#fff;color:var(--bad);border:2px solid var(--bad)}
+  .btn.sm{display:inline-block;width:auto;font-size:15px;padding:9px 14px;margin-top:0;border-radius:10px}
+  .row2{display:flex;gap:10px}.row2 .btn{flex:1}
+  .field{border:2px solid var(--line);border-radius:12px;padding:14px;margin-top:8px;color:var(--muted);font-size:17px;background:#fff}
+  .label{font-size:15px;font-weight:600;margin-top:14px;display:block}
+  .card{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;background:#fff}
+  .muted{color:var(--muted)} .small{font-size:14px}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin:10px 0}
+  .chip{white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:15px;background:#fff}
+  .chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+  .badge{display:inline-block;font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px}
+  .b-booked{background:var(--info-soft);color:var(--info)}
+  .b-done{background:var(--ok-soft);color:var(--ok)}
+  .b-noshow{background:var(--warn-soft);color:var(--warn)}
+  .b-cancel{background:var(--bad-soft);color:var(--bad)}
+  .b-resched{background:#ede9fe;color:#6d28d9}
+  .doc{display:flex;gap:12px;align-items:center}
+  .av{width:54px;height:54px;border-radius:50%;background:var(--pri-soft);color:var(--pri);display:flex;
+    align-items:center;justify-content:center;font-weight:800;font-size:19px;flex:none}
+  .doc h3{margin:0;font-size:19px}
+  .box{border-radius:12px;padding:12px;font-size:15px;margin-top:10px}
+  .box.warn{background:var(--warn-soft);color:#78350f}
+  .box.info{background:var(--info-soft);color:#1e3a8a}
+  .box.bad{background:var(--bad-soft);color:#7f1d1d}
+  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin:8px 0 14px}
+  .day{border-radius:12px;padding:6px 0;font-size:13px;border:1px solid var(--line)}
+  .day b{display:block;font-size:19px}
+  .day.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+  .day.off{background:#f3f4f6;color:#9ca3af}
+  .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .slot{text-align:center;border:2px solid var(--pri);color:var(--pri);border-radius:12px;padding:11px 0;font-weight:700;font-size:17px}
+  .slot.taken{border-color:var(--line);color:#c0c4cc;text-decoration:line-through;font-weight:500}
+  .slot.on{background:var(--pri);color:#fff}
+  .sect{font-size:15px;font-weight:700;color:var(--muted);margin:14px 0 8px;text-transform:uppercase;letter-spacing:.04em}
+  .seg{display:flex;border:2px solid var(--pri);border-radius:12px;overflow:hidden;margin:10px 0}
+  .seg span{flex:1;text-align:center;padding:10px;font-weight:700;color:var(--pri);font-size:16px}
+  .seg span.on{background:var(--pri);color:#fff}
+  .check{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin-top:14px}
+  .tick{width:26px;height:26px;border:2px solid var(--pri);border-radius:7px;background:var(--pri);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}
+  .tick.no{background:#fff}
+  .list-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);gap:8px}
+  .list-row:last-child{border-bottom:0}
+  .time{font-weight:800;font-size:19px;min-width:62px}
+  .toggle{width:46px;height:28px;border-radius:999px;background:var(--pri);position:relative;flex:none}
+  .toggle::after{content:"";position:absolute;right:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff}
+  .toggle.offt{background:#d1d5db}.toggle.offt::after{right:auto;left:3px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .stat{background:var(--pri-soft);border-radius:12px;padding:10px;text-align:center;font-size:13px}
+  .stat b{display:block;font-size:24px;color:var(--pri)}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:15px}
+  .cal span{padding:8px 0;border-radius:8px}
+  .cal .h{color:var(--muted);font-size:12px}
+  .cal .sel{background:var(--bad);color:#fff;font-weight:700}
+  .cal .blk{background:var(--bad-soft);color:var(--bad)}
+  .sheet{border:2px solid var(--ink);border-radius:16px;padding:14px;margin-top:6px;background:#fff}
+
+  /* ---------- side note ---------- */
+  .note{max-width:380px;background:#fff;border-radius:16px;padding:20px 22px;font-size:15px;line-height:1.55;
+    box-shadow:0 2px 10px rgba(0,0,0,.05)}
+  .note h4{margin:0 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .note h3{margin:0 0 10px;font-size:20px}
+  .note ul{margin:8px 0 0;padding-left:18px}
+  .note .rule{background:#f8fafc;border-left:4px solid var(--pri);padding:8px 12px;margin-top:10px;border-radius:0 8px 8px 0}
+  .nav a i svg{width:24px;height:24px;fill:currentColor}
+  .ico{width:22px;height:22px;fill:currentColor;vertical-align:-5px}
+  .mascot{width:48px;height:56px}
+  .mrow{display:flex;justify-content:space-around;text-align:center}
+  .mrow .m{font-size:15px;font-weight:600;margin-top:2px}
+  .stars svg{width:16px;height:16px;fill:#FFB300;vertical-align:-2px}
+  .icc{width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
+  .icc svg{width:24px;height:24px;fill:#fff}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="e-happy" viewBox="0 0 44 52"><ellipse cx="22" cy="28" rx="18" ry="22" fill="#FFF1D6" stroke="#F08A00" stroke-width="2.5"/><circle cx="15" cy="25" r="2.4" fill="#1d2330"/><circle cx="29" cy="25" r="2.4" fill="#1d2330"/><path d="M14 33 q8 7 16 0" stroke="#1d2330" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="11" cy="31" r="2.6" fill="#ffb4a2" opacity=".8"/><circle cx="33" cy="31" r="2.6" fill="#ffb4a2" opacity=".8"/></symbol>
+<symbol id="e-ex" viewBox="0 0 44 52"><ellipse cx="22" cy="28" rx="18" ry="22" fill="#EEEAFE" stroke="#8E7CF0" stroke-width="2.5"/><circle cx="15" cy="25" r="2.4" fill="#1d2330"/><circle cx="29" cy="25" r="2.4" fill="#1d2330"/><path d="M16 34 h12" stroke="#1d2330" stroke-width="2.4" stroke-linecap="round"/><rect x="0" y="10" width="44" height="4" rx="2" fill="#8E7CF0"/><rect x="0" y="6" width="5" height="12" rx="2" fill="#8E7CF0"/><rect x="39" y="6" width="5" height="12" rx="2" fill="#8E7CF0"/></symbol>
+<symbol id="e-play" viewBox="0 0 44 52"><ellipse cx="22" cy="28" rx="18" ry="22" fill="#DDF4F4" stroke="#13A3A3" stroke-width="2.5"/><path d="M12 24 q3 -3 6 0 M26 24 q3 -3 6 0" stroke="#1d2330" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M14 33 q8 7 16 0" stroke="#1d2330" stroke-width="2.4" fill="none" stroke-linecap="round"/><path transform="translate(29 36) scale(.62)" d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" fill="#FFB300"/></symbol>
+<symbol id="e-doc" viewBox="0 0 44 52"><ellipse cx="22" cy="28" rx="18" ry="22" fill="#FDE4EE" stroke="#E85D8A" stroke-width="2.5"/><circle cx="15" cy="25" r="2.4" fill="#1d2330"/><circle cx="29" cy="25" r="2.4" fill="#1d2330"/><path d="M14 33 q8 7 16 0" stroke="#1d2330" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="11" cy="31" r="2.6" fill="#ffb4a2" opacity=".8"/><circle cx="33" cy="31" r="2.6" fill="#ffb4a2" opacity=".8"/><rect x="9" y="8" width="26" height="4" rx="2" fill="#E85D8A"/><circle cx="22" cy="10" r="5" fill="#fff" stroke="#E85D8A" stroke-width="2.5"/><path d="M30 38 q8 0 8 -8" stroke="#E85D8A" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="38" cy="28" r="3" fill="#E85D8A"/></symbol>
+<symbol id="e-sorry" viewBox="0 0 44 52"><ellipse cx="22" cy="28" rx="18" ry="22" fill="#F1F1F1" stroke="#9CA3AF" stroke-width="2.5"/><circle cx="15" cy="25" r="2.4" fill="#1d2330"/><circle cx="29" cy="25" r="2.4" fill="#1d2330"/><path d="M15 36 q7 -5 14 0" stroke="#1d2330" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M11 21 l6 -3 M33 21 l-6 -3" stroke="#1d2330" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+<symbol id="i-robot" viewBox="0 0 24 24"><path d="M20 9V7c0-1.1-.9-2-2-2h-3c0-1.66-1.34-3-3-3S9 3.34 9 5H6c-1.1 0-2 .9-2 2v2c-1.66 0-3 1.34-3 3s1.34 3 3 3v4c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4c1.66 0 3-1.34 3-3s-1.34-3-3-3zM7.5 11.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5S9.83 13 9 13s-1.5-.67-1.5-1.5zM16 17H8v-2h8v2zm-1-4c-.83 0-1.5-.67-1.5-1.5S14.17 10 15 10s1.5.67 1.5 1.5S15.83 13 15 13z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z"/></symbol>
+<symbol id="i-med" viewBox="0 0 24 24"><path d="M20 6h-4V4c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM10 4h4v2h-4V4zm6 11h-3v3h-2v-3H8v-2h3v-3h2v3h3v2z"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></symbol>
+<symbol id="i-block" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z"/></symbol>
+<symbol id="i-hist" viewBox="0 0 24 24"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></symbol>
+<symbol id="i-person" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></symbol>
+<symbol id="i-label" viewBox="0 0 24 24"><path d="M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z"/></symbol>
+<symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></symbol>
+<symbol id="i-egg" viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="8" ry="10"/></symbol>
+<symbol id="i-mood" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></symbol><symbol id="i-fit" viewBox="0 0 24 24"><path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z"/></symbol></defs></svg>
+
+<div class="top">
+  <h1>🏁 Finish line – 🥚 EggBuddy · new feature: Doctor appointments (นัดหมอ)</h1>
+  <span class="hint">Clickable mockup · sample data · tap buttons or the bottom menu</span>
+  <nav class="tabs">
+    <a class="tab tab-p" href="#p-home">👤 Patient</a>
+    <a class="tab tab-d" href="#d-today">🩺 Doctor</a>
+    <a class="tab tab-a" href="#a-doctors">🛠️ Admin</a>
+  </nav>
+</div>
+
+<!-- ======================= PATIENT ======================= -->
+
+
+<!-- P0 EggBuddy Home with the new card -->
+<section class="screen patient" id="p-home">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><h2>Good morning, Malee</h2><span class="lang"><b>ไทย</b> | EN</span></div>
+    <div class="content">
+      <div class="card" style="border:2px solid var(--pri);background:var(--pri-soft)">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="display:flex;align-items:center;gap:8px"><span class="icc" style="background:#E85D8A"><svg><use href="#i-med"/></svg></span><b style="font-size:19px">Next doctor visit</b></span><span class="badge b-booked">Booked</span></div>
+        <div style="font-size:22px;font-weight:800;margin-top:6px">Wed 30 Dec · 10:30</div>
+        <div class="muted small">Dr. Anan Chaiyaporn · Orthopedics · in 1 day</div>
+        <a class="btn sm" href="#p-appts" style="width:100%;margin-top:10px">See details</a>
+      </div>
+      <a class="btn" href="#p-login" style="margin-top:4px"><svg class="ico"  style="fill:#fff"><use href="#i-cal"/></svg> Book a doctor</a>
+      <div class="sect">Today (already in EggBuddy)</div>
+      <div class="card">
+        <div class="list-row" style="justify-content:flex-start;gap:12px"><span class="icc" style="background:#F08A00"><svg><use href="#i-mood"/></svg></span><span>Mood: <b>Happy</b></span></div>
+        <div class="list-row" style="justify-content:flex-start;gap:12px"><span class="icc" style="background:#8E7CF0"><svg><use href="#i-fit"/></svg></span><span>Exercise: <b>12 squats</b></span></div>
+        <div class="list-row" style="justify-content:flex-start;gap:12px"><span class="icc" style="background:#13A3A3"><svg><use href="#i-ext"/></svg></span><span>Tap in order <span class="stars"><svg><use href="#i-star"/></svg><svg><use href="#i-star"/></svg><svg><use href="#i-star"/></svg></span></span></div>
+      </div>
+      <div class="sect">My day (log)</div>
+      <div class="card small">
+        <div class="list-row"><span>08:05</span><span style="flex:1;padding-left:10px">Doctor visit booked: Dr. Anan, Wed 30 Dec 10:30</span></div>
+        <div class="list-row"><span>07:40</span><span style="flex:1;padding-left:10px" class="muted">Mood: Happy</span></div>
+      </div>
+    </div>
+    <div class="nav">
+      <a class="on" href="#p-home"><i><svg ><use href="#i-home"/></svg></i>Home</a>
+      <a><i><svg ><use href="#i-robot"/></svg></i>Robot</a>
+      <a><i><svg ><use href="#i-eye"/></svg></i>Vision</a>
+      <a><i><svg ><use href="#i-chart"/></svg></i>My day</a>
+      <a><i><svg ><use href="#i-ext"/></svg></i>Play</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Patient · 1 of 6</h4><h3>Where it lives in EggBuddy</h3>
+    <ul>
+      <li><b>No new tab.</b> The 5 tabs stay the same, so nothing new crowds the small iPhone SE screen.</li>
+      <li>The <b>Home</b> tab gets a big <b>"Next doctor visit"</b> card and a <b>📅 Book a doctor</b> button. Both open the Appointments section, which has its own menu.</li>
+      <li>Bookings, changes and cancellations also show in <b>My day</b> (stored in English, shown in Thai/English, like the other log rows).</li>
+      <li>The <b>Today</b> card uses <b>app icons in colour circles</b> (same as My day) instead of emoji.</li>
+      <li>Menus and buttons use simple icons that follow the light/black theme. There are no emoji anywhere.</li>
+      <li>Same yolk theme, light and black modes, and large text as the rest of EggBuddy.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- P1 Login -->
+<section class="screen patient" id="p-login">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="content" style="padding-top:28px">
+      <div style="display:flex;justify-content:flex-end"><span class="lang"><b>ไทย</b> | EN</span></div>
+      <div style="text-align:center;margin:6px 0 4px"><span class="icc" style="background:#E85D8A;width:84px;height:84px"><svg style="width:46px;height:46px"><use href="#i-med"/></svg></span></div>
+      <h2 style="text-align:center;margin:0;font-size:25px">Connect to Sukjai Clinic</h2>
+      <p style="text-align:center;margin:6px 0 14px" class="muted small">Needed only for doctor appointments.<br>The rest of EggBuddy works without it.</p>
+      <div class="seg"><span class="on">Email</span><span>Phone (OTP)</span></div>
+      <span class="label">Email</span>
+      <div class="field">malee.j@example.com</div>
+      <span class="label">Password</span>
+      <div class="field">••••••••</div>
+      <a class="btn" href="#p-list">Sign in</a>
+      <p style="text-align:center;margin:14px 0 4px" class="small">New here? <b style="color:var(--pri)">Create clinic account</b> · <a href="#d-today" style="color:var(--muted)">Clinic staff sign in</a></p>
+      <div class="card small" style="margin-top:6px">
+        <b>When creating an account:</b>
+        <div class="check"><span class="tick no"></span><span>I agree that Sukjai Clinic keeps my name, phone, email and reason for visit to manage my appointments. <u>Privacy policy (PDPA)</u></span></div>
+        <div class="muted" style="margin-top:6px">The account can't be created until this is ticked.</div>
+      </div>
+    </div>
+    <div class="nav">
+      <a href="#p-home"><i><svg ><use href="#i-egg"/></svg></i>Home</a>
+      <a href="#p-list"><i><svg ><use href="#i-med"/></svg></i>Doctors</a>
+      <a href="#p-detail"><i><svg ><use href="#i-cal"/></svg></i>Times</a>
+      <a href="#p-confirm"><i><svg ><use href="#i-check"/></svg></i>Confirm</a>
+      <a href="#p-appts"><i><svg ><use href="#i-list"/></svg></i>My visits</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Patient · 2 of 6</h4><h3>Connect clinic account</h3>
+    <ul>
+      <li>Shown the first time someone taps <b>Book a doctor</b>. EggBuddy's own sign-in stays as it is.</li>
+      <li>Name and phone are pre-filled from the EggBuddy profile where possible.</li>
+      <li><b>Clinic staff sign in</b> (doctor / admin) opens the staff screens in the same EggBuddy app.</li>
+      <li>Email + password, or a one-time code by SMS.</li>
+      <li>The language switch (Thai/English) is on every screen. Thai is the default.</li>
+      <li>Sign-up asks for: name, phone, email, password, and the <b>PDPA consent box</b> (required).</li>
+      <li>After sign-in, each role goes to its own home screen: patients see Doctors, doctors see Today, admins see Doctors (admin).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- P2 Doctor list -->
+<section class="screen patient" id="p-list">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><h2>Find a doctor</h2><span class="lang"><b>ไทย</b> | EN</span></div>
+    <div class="content">
+      <div class="field"><svg class="ico"><use href="#i-search"/></svg> Search by doctor name</div>
+      <div class="chips">
+        <span class="chip on">All</span><span class="chip">Internal Medicine</span><span class="chip">Orthopedics</span>
+      </div>
+      <a class="card" href="#p-detail" style="display:block">
+        <div class="doc"><div class="av">AC</div><div><h3>Dr. Anan Chaiyaporn</h3><div class="muted small">Orthopedics · 15 min visits</div></div></div>
+        <div class="box info">Next free time: <b>Today 15:30</b></div>
+        <span class="btn sm" style="margin-top:10px">See free times ›</span>
+      </a>
+      <a class="card" href="#p-detail" style="display:block">
+        <div class="doc"><div class="av">PS</div><div><h3>Dr. Ploy Siriwan</h3><div class="muted small">Internal Medicine · 20 min visits</div></div></div>
+        <div class="box info">Next free time: <b>Wed 30 Dec, 09:00</b></div>
+        <span class="btn sm" style="margin-top:10px">See free times ›</span>
+      </a>
+      <a class="card" href="#p-detail" style="display:block">
+        <div class="doc"><div class="av">SR</div><div><h3>Dr. Somchai Rattanakul</h3><div class="muted small">Internal Medicine · 15 min visits</div></div></div>
+        <div class="box info">Next free time: <b>Mon 4 Jan, 09:00</b></div>
+        <span class="btn sm" style="margin-top:10px">See free times ›</span>
+      </a>
+    </div>
+    <div class="nav">
+      <a href="#p-home"><i><svg ><use href="#i-egg"/></svg></i>Home</a>
+      <a class="on" href="#p-list"><i><svg ><use href="#i-med"/></svg></i>Doctors</a>
+      <a href="#p-detail"><i><svg ><use href="#i-cal"/></svg></i>Times</a>
+      <a href="#p-confirm"><i><svg ><use href="#i-check"/></svg></i>Confirm</a>
+      <a href="#p-appts"><i><svg ><use href="#i-list"/></svg></i>My visits</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Patient · 3 of 6</h4><h3>Doctor list</h3>
+    <ul>
+      <li>Filter by department with big chips, or search by name.</li>
+      <li>Each card shows the <b>next free time</b>, so patients can pick quickly.</li>
+      <li>Only active doctors are listed (the admin can hide a doctor).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- P3 Doctor detail + calendar -->
+<section class="screen patient" id="p-detail">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><a class="back" href="#p-list">‹</a><h2>Choose a time</h2></div>
+    <div class="content">
+      <div class="doc"><div class="av">AC</div><div><h3>Dr. Anan Chaiyaporn</h3><div class="muted small">Orthopedics · knee, back, joints</div></div></div>
+      <div class="sect">December 2026 – January 2027</div>
+      <div class="week">
+        <span class="day">Tue<b>29</b></span>
+        <span class="day on">Wed<b>30</b></span>
+        <span class="day">Thu<b>31</b></span>
+        <span class="day off">Fri<b>1</b>Off</span>
+        <span class="day off">Sat<b>2</b>Off</span>
+        <span class="day off">Sun<b>3</b>Off</span>
+        <span class="day">Mon<b>4</b></span>
+      </div>
+      <div class="sect">Morning</div>
+      <div class="slots">
+        <span class="slot taken">09:00</span><span class="slot taken">09:15</span><span class="slot">09:30</span>
+        <span class="slot">09:45</span><span class="slot taken">10:00</span><span class="slot">10:15</span>
+        <a class="slot on" href="#p-confirm">10:30</a><span class="slot">10:45</span><span class="slot">11:00</span>
+      </div>
+      <div class="sect">Afternoon</div>
+      <div class="slots">
+        <span class="slot">13:00</span><span class="slot taken">13:15</span><span class="slot">13:30</span>
+        <span class="slot">13:45</span><span class="slot">14:00</span><span class="slot">14:15</span>
+      </div>
+      <p class="muted small" style="margin-top:12px">All times are Bangkok time. Crossed-out times are already booked.</p>
+      <a class="btn" href="#p-confirm">Continue · Wed 30 Dec, 10:30</a>
+    </div>
+    <div class="nav">
+      <a href="#p-home"><i><svg ><use href="#i-egg"/></svg></i>Home</a>
+      <a href="#p-list"><i><svg ><use href="#i-med"/></svg></i>Doctors</a>
+      <a class="on" href="#p-detail"><i><svg ><use href="#i-cal"/></svg></i>Times</a>
+      <a href="#p-confirm"><i><svg ><use href="#i-check"/></svg></i>Confirm</a>
+      <a href="#p-appts"><i><svg ><use href="#i-list"/></svg></i>My visits</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Patient · 4 of 6</h4><h3>Doctor detail + free times</h3>
+    <ul>
+      <li>A 7-day strip you can swipe forward, up to 30 days ahead.</li>
+      <li>Days off are grey and can't be tapped.</li>
+      <li>Times come from the doctor's working hours, minus blocked time, minus existing bookings, minus times that have already passed.</li>
+    </ul>
+    <div class="rule">Slot length is set per doctor (default 15 min). Dr. Ploy uses 20 min.</div>
+  </div>
+</section>
+
+<!-- P4 Confirm booking -->
+<section class="screen patient" id="p-confirm">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><a class="back" href="#p-detail">‹</a><h2>Confirm booking</h2></div>
+    <div class="content">
+      <div class="card">
+        <div class="doc"><div class="av">AC</div><div><h3>Dr. Anan Chaiyaporn</h3><div class="muted small">Orthopedics</div></div></div>
+        <div class="list-row"><span class="muted">Date</span><b>Wed 30 Dec 2026</b></div>
+        <div class="list-row"><span class="muted">Time</span><b>10:30 – 10:45</b></div>
+        <div class="list-row"><span class="muted">Place</span><b>Sukjai Clinic, room 3</b></div>
+      </div>
+      <span class="label">Reason for visit (short)</span>
+      <div class="field" style="color:var(--ink);min-height:80px">Knee pain when walking</div>
+      <div class="muted small" style="text-align:right;margin-top:4px">22 / 200</div>
+      <div class="box info"><svg class="ico"><use href="#i-bell"/></svg> We'll remind you <b>1 day</b> and <b>1 hour</b> before.</div>
+      <div class="box warn">You can cancel or change this up to <b>2 hours before</b> (until Wed 30 Dec, 08:30).</div>
+      <a class="btn" href="#p-appts">Confirm booking</a>
+      <a class="btn ghost" href="#p-detail">Choose another time</a>
+    </div>
+    <div class="nav">
+      <a href="#p-home"><i><svg ><use href="#i-egg"/></svg></i>Home</a>
+      <a href="#p-list"><i><svg ><use href="#i-med"/></svg></i>Doctors</a>
+      <a href="#p-detail"><i><svg ><use href="#i-cal"/></svg></i>Times</a>
+      <a class="on" href="#p-confirm"><i><svg ><use href="#i-check"/></svg></i>Confirm</a>
+      <a href="#p-appts"><i><svg ><use href="#i-list"/></svg></i>My visits</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Patient · 5 of 6</h4><h3>Confirm booking</h3>
+    <ul>
+      <li>The reason is optional, with a 200-character limit. No medical records are kept.</li>
+      <li>If someone else took the time a second earlier, the database refuses the booking and the patient sees: <i>"Sorry, this time was just booked. Please choose another."</i> Then they go back to the times list.</li>
+    </ul>
+    <div class="rule">No double booking: a unique rule on (doctor, start time) for active bookings, enforced in the database.</div>
+  </div>
+</section>
+
+<!-- P5 My appointments -->
+<section class="screen patient" id="p-appts">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><h2>My appointments</h2><span class="lang"><b>ไทย</b> | EN</span></div>
+    <div class="content">
+      <div class="seg"><span class="on">Upcoming (3)</span><span>Past (3)</span></div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>Today · 11:00</b><span class="badge b-booked">Booked</span></div>
+        <div class="muted small">Dr. Ploy Siriwan · Internal Medicine</div>
+        <div class="box warn" style="display:flex;gap:10px;align-items:center"><span class="icc" style="background:#9CA3AF;width:36px;height:36px"><svg style="width:20px;height:20px"><use href="#i-warn"/></svg></span><span>Less than 2 hours left, so it can't be changed in the app.<br><b>Please call the clinic: 02-123-4567</b></span></div>
+        <span class="btn sm ghost" style="margin-top:10px;border:2px solid var(--pri)"><svg class="ico"><use href="#i-phone"/></svg> Call clinic</span>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>Wed 30 Dec · 10:30</b><span class="badge b-booked">Booked</span></div>
+        <div class="muted small">Dr. Anan Chaiyaporn · Orthopedics</div>
+        <div class="row2" style="margin-top:6px">
+          <a class="btn ghost" href="#p-detail" style="font-size:16px;padding:12px">Reschedule</a>
+          <span class="btn danger" style="font-size:16px;padding:12px">Cancel</span>
+        </div>
+      </div>
+
+      <div class="card" style="border-color:var(--bad)">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>Fri 8 Jan · 09:00</b><span class="badge b-cancel">Cancelled by doctor</span></div>
+        <div class="muted small">Dr. Somchai Rattanakul · Internal Medicine</div>
+        <div class="box bad" style="display:flex;gap:10px;align-items:center"><span class="icc" style="background:#9CA3AF;width:36px;height:36px"><svg style="width:20px;height:20px"><use href="#i-warn"/></svg></span><span>Sorry! Reason: Doctor is at a medical conference.</span></div>
+        <div class="small" style="margin-top:10px"><b>Tap a new time to rebook:</b></div>
+        <div class="slots" style="margin-top:6px">
+          <span class="slot">Mon 11<br>09:00</span><span class="slot">Mon 11<br>09:15</span><span class="slot">Mon 11<br>09:30</span>
+        </div>
+      </div>
+
+      <div class="sect">Past</div>
+      <div class="list-row small"><span>15 Dec · Dr. Ploy</span><span class="badge b-done">Completed</span></div>
+      <div class="list-row small"><span>2 Dec · Dr. Anan</span><span class="badge b-noshow">No-show</span></div>
+      <div class="list-row small"><span>20 Nov · Dr. Anan</span><span class="badge b-resched">Rescheduled</span></div>
+      <p class="small" style="margin-top:16px;text-align:center"><span class="muted">Account ·</span> <b style="color:var(--bad)">Delete my account</b></p>
+    </div>
+    <div class="nav">
+      <a href="#p-home"><i><svg ><use href="#i-egg"/></svg></i>Home</a>
+      <a href="#p-list"><i><svg ><use href="#i-med"/></svg></i>Doctors</a>
+      <a href="#p-detail"><i><svg ><use href="#i-cal"/></svg></i>Times</a>
+      <a href="#p-confirm"><i><svg ><use href="#i-check"/></svg></i>Confirm</a>
+      <a class="on" href="#p-appts"><i><svg ><use href="#i-list"/></svg></i>My visits</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Patient · 6 of 6</h4><h3>My appointments</h3>
+    <ul>
+      <li><b>Reschedule</b> opens the times screen. The old booking becomes <i>rescheduled</i> and is linked to the new one.</li>
+      <li><b>Cancel</b> asks "Are you sure?" and then sets <i>cancelled_by_patient</i>.</li>
+      <li>Within 2 hours of the visit, the buttons are replaced by <b>"please call the clinic"</b>.</li>
+      <li>When the doctor cancels, the patient gets a notification and sees the <b>next 3 free times</b>. One tap rebooks.</li>
+      <li><b>Delete my account</b> asks for confirmation, then removes the personal data.</li>
+    </ul>
+    <div class="rule">Cutoff = 2 hours (the admin can change it in Settings).</div>
+  </div>
+</section>
+
+<!-- ======================= DOCTOR ======================= -->
+
+<!-- D1 Today -->
+<section class="screen doctor" id="d-today">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><h2>Today · Tue 29 Dec</h2><span class="lang"><b>ไทย</b> | EN</span></div>
+    <div class="content">
+      <div class="muted small" style="margin-bottom:8px">Dr. Somchai Rattanakul</div>
+      <div class="stats">
+        <div class="stat"><b>6</b>Booked</div><div class="stat"><b>2</b>Completed</div><div class="stat"><b>1</b>No-show</div>
+      </div>
+      <div class="card">
+        <div class="list-row"><span class="time">09:00</span><span style="flex:1">Malee J.<br><span class="muted small">Cough for 3 days</span></span><span class="badge b-done">Completed</span></div>
+        <div class="list-row"><span class="time">09:15</span><span style="flex:1">Prasit K.<br><span class="muted small">Blood pressure check</span></span><span class="badge b-done">Completed</span></div>
+        <div class="list-row"><span class="time">09:30</span><span style="flex:1">Wanna T.<br><span class="muted small">Follow-up</span></span><span class="badge b-noshow">No-show</span></div>
+        <div class="list-row" style="display:block">
+          <div style="display:flex;gap:8px;align-items:center"><span class="time">10:00</span><span style="flex:1">Somsri P.<br><span class="muted small">Headache</span></span><span class="badge b-booked">Booked</span></div>
+          <div class="row2" style="margin-top:8px">
+            <span class="btn sm" style="flex:1">✓ Completed</span>
+            <span class="btn sm ghost" style="flex:1;border:2px solid var(--warn);color:var(--warn)">✗ No-show</span>
+            <span class="btn sm danger" style="flex:1">Cancel…</span>
+          </div>
+        </div>
+        <div class="list-row"><span class="time">10:15</span><span style="flex:1">Niran B.<br><span class="muted small">Stomach ache</span></span><span class="badge b-booked">Booked</span></div>
+        <div class="list-row"><span class="time">10:30</span><span style="flex:1">Kanya S.<br><span class="muted small">—</span></span><span class="badge b-booked">Booked</span></div>
+      </div>
+    </div>
+    <div class="nav">
+      <a class="on" href="#d-today"><i><svg ><use href="#i-list"/></svg></i>Today</a>
+      <a href="#d-hours"><i><svg ><use href="#i-clock"/></svg></i>Hours</a>
+      <a href="#d-block"><i><svg ><use href="#i-block"/></svg></i>Block time</a>
+      <a href="#d-history"><i><svg ><use href="#i-list"/></svg></i>History</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Doctor · 1 of 4</h4><h3>Today's list</h3>
+    <ul>
+      <li>Shows the doctor's own patients only (enforced by RLS).</li>
+      <li>Mark each visit <b>Completed</b> or <b>No-show</b> with big buttons.</li>
+      <li><b>Cancel…</b> requires a reason. The patient is told and offered the next 3 free times.</li>
+      <li>Swipe left or right to see other days.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- D2 Weekly hours -->
+<section class="screen doctor" id="d-hours">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><h2>Weekly hours</h2></div>
+    <div class="content">
+      <span class="label" style="margin-top:0">Visit length</span>
+      <div class="field" style="color:var(--ink)">15 minutes ▾</div>
+      <div class="sect">Working days</div>
+      <div class="card">
+        <div class="list-row"><b style="width:54px">Mon</b><span style="flex:1" class="small">09:00–12:00<br>13:00–16:00</span><span class="toggle"></span></div>
+        <div class="list-row"><b style="width:54px">Tue</b><span style="flex:1" class="small">09:00–12:00<br>13:00–16:00</span><span class="toggle"></span></div>
+        <div class="list-row"><b style="width:54px">Wed</b><span style="flex:1" class="small">09:00–12:00</span><span class="toggle"></span></div>
+        <div class="list-row"><b style="width:54px">Thu</b><span style="flex:1" class="small">13:00–19:00</span><span class="toggle"></span></div>
+        <div class="list-row"><b style="width:54px">Fri</b><span style="flex:1" class="small">09:00–12:00</span><span class="toggle"></span></div>
+        <div class="list-row"><b style="width:54px">Sat</b><span style="flex:1" class="small muted">Day off</span><span class="toggle offt"></span></div>
+        <div class="list-row"><b style="width:54px">Sun</b><span style="flex:1" class="small muted">Day off</span><span class="toggle offt"></span></div>
+      </div>
+      <div class="muted small">Tap a day to edit its times or add a second period.</div>
+      <div class="box info">Changes only affect <b>new</b> bookings. Existing bookings stay.</div>
+      <span class="btn">Save hours</span>
+    </div>
+    <div class="nav">
+      <a href="#d-today"><i><svg ><use href="#i-list"/></svg></i>Today</a>
+      <a class="on" href="#d-hours"><i><svg ><use href="#i-clock"/></svg></i>Hours</a>
+      <a href="#d-block"><i><svg ><use href="#i-block"/></svg></i>Block time</a>
+      <a href="#d-history"><i><svg ><use href="#i-list"/></svg></i>History</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Doctor · 2 of 4</h4><h3>Weekly hours editor</h3>
+    <ul>
+      <li>Each day has an on/off switch and one or more time periods (for example a lunch break).</li>
+      <li>The visit length (10, 15, 20, 30 min) is set per doctor.</li>
+      <li>Free times are calculated from these hours.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- D3 Block time -->
+<section class="screen doctor" id="d-block">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><h2>Block time</h2></div>
+    <div class="content">
+      <div class="sect" style="margin-top:0">January 2027</div>
+      <div class="cal">
+        <span class="h">M</span><span class="h">T</span><span class="h">W</span><span class="h">T</span><span class="h">F</span><span class="h">S</span><span class="h">S</span>
+        <span></span><span></span><span></span><span></span><span>1</span><span>2</span><span>3</span>
+        <span>4</span><span>5</span><span>6</span><span>7</span><span class="sel">8</span><span>9</span><span>10</span>
+        <span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span>
+        <span>18</span><span>19</span><span>20</span><span class="blk">21</span><span class="blk">22</span><span>23</span><span>24</span>
+      </div>
+      <div class="seg"><span class="on">Whole day</span><span>Part of day</span></div>
+      <span class="label">Reason (patients see this)</span>
+      <div class="field" style="color:var(--ink)">Medical conference</div>
+      <div class="box warn"><svg class="ico"><use href="#i-warn"/></svg> <b>3 patients</b> are booked on Fri 8 Jan. They'll be told and offered the next 3 free times.</div>
+      <span class="btn">Block and notify patients</span>
+      <div class="sect">Upcoming blocks</div>
+      <div class="list-row small"><span>Thu 21 – Fri 22 Jan · Holiday</span><span class="muted">Remove</span></div>
+    </div>
+    <div class="nav">
+      <a href="#d-today"><i><svg ><use href="#i-list"/></svg></i>Today</a>
+      <a href="#d-hours"><i><svg ><use href="#i-clock"/></svg></i>Hours</a>
+      <a class="on" href="#d-block"><i><svg ><use href="#i-block"/></svg></i>Block time</a>
+      <a href="#d-history"><i><svg ><use href="#i-list"/></svg></i>History</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Doctor · 3 of 4</h4><h3>Block time / days off</h3>
+    <ul>
+      <li>Block a whole day, or part of a day (from–to).</li>
+      <li>If bookings fall inside the block, the doctor sees how many before confirming.</li>
+      <li>Confirming cancels them as <i>cancelled_by_doctor</i> with the reason, and offers each patient the next 3 free times.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- D4 History -->
+<section class="screen doctor" id="d-history">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><h2>History</h2></div>
+    <div class="content">
+      <div class="chips"><span class="chip on">All</span><span class="chip">Completed</span><span class="chip">No-show</span><span class="chip">Cancelled</span></div>
+      <div class="stats">
+        <div class="stat"><b>142</b>Visits (Dec)</div><div class="stat"><b>6%</b>No-show</div><div class="stat"><b>9</b>Cancelled</div>
+      </div>
+      <div class="sect">Mon 28 Dec</div>
+      <div class="card">
+        <div class="list-row small"><span class="time" style="font-size:16px">09:00</span><span style="flex:1">Malee J.</span><span class="badge b-done">Completed</span></div>
+        <div class="list-row small"><span class="time" style="font-size:16px">09:15</span><span style="flex:1">Prasit K.</span><span class="badge b-cancel">Cancelled (patient)</span></div>
+        <div class="list-row small"><span class="time" style="font-size:16px">09:45</span><span style="flex:1">Wanna T.</span><span class="badge b-noshow">No-show</span></div>
+      </div>
+      <div class="sect">Fri 25 Dec</div>
+      <div class="card">
+        <div class="list-row small"><span class="time" style="font-size:16px">13:00</span><span style="flex:1">Niran B.</span><span class="badge b-done">Completed</span></div>
+        <div class="list-row small"><span class="time" style="font-size:16px">13:15</span><span style="flex:1">Somsri P.</span><span class="badge b-resched">Rescheduled</span></div>
+      </div>
+    </div>
+    <div class="nav">
+      <a href="#d-today"><i><svg ><use href="#i-list"/></svg></i>Today</a>
+      <a href="#d-hours"><i><svg ><use href="#i-clock"/></svg></i>Hours</a>
+      <a href="#d-block"><i><svg ><use href="#i-block"/></svg></i>Block time</a>
+      <a class="on" href="#d-history"><i><svg ><use href="#i-list"/></svg></i>History</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Doctor · 4 of 4</h4><h3>History</h3>
+    <ul>
+      <li>Past visits grouped by day, filtered by status.</li>
+      <li>Simple monthly counts: visits, no-show %, cancellations.</li>
+      <li>Read-only. Changes after the day are made by the admin (override).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ======================= ADMIN ======================= -->
+
+<!-- A1 Doctors -->
+<section class="screen admin" id="a-doctors">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><h2>Doctors</h2><span class="lang"><b>ไทย</b> | EN</span></div>
+    <div class="content">
+      <span class="btn" style="margin-top:0">+ Add doctor</span>
+      <div class="sect">3 doctors</div>
+      <div class="card"><div class="doc"><div class="av">SR</div><div style="flex:1"><h3>Dr. Somchai Rattanakul</h3><div class="muted small">Internal Medicine · 15 min</div></div><span class="toggle"></span></div><div class="small" style="margin-top:8px;color:var(--pri);font-weight:700">Edit ›</div></div>
+      <div class="card"><div class="doc"><div class="av">PS</div><div style="flex:1"><h3>Dr. Ploy Siriwan</h3><div class="muted small">Internal Medicine · 20 min</div></div><span class="toggle"></span></div><div class="small" style="margin-top:8px;color:var(--pri);font-weight:700">Edit ›</div></div>
+      <div class="card"><div class="doc"><div class="av">AC</div><div style="flex:1"><h3>Dr. Anan Chaiyaporn</h3><div class="muted small">Orthopedics · 15 min</div></div><span class="toggle"></span></div><div class="small" style="margin-top:8px;color:var(--pri);font-weight:700">Edit ›</div></div>
+      <div class="sheet small">
+        <b>Add / edit doctor</b>
+        <div class="field">Name (TH / EN)</div>
+        <div class="field">Department ▾</div>
+        <div class="field">Email (an invite is sent)</div>
+        <div class="field">Visit length: 15 min ▾</div>
+      </div>
+    </div>
+    <div class="nav">
+      <a class="on" href="#a-doctors"><i><svg ><use href="#i-med"/></svg></i>Doctors</a>
+      <a href="#a-depts"><i><svg ><use href="#i-label"/></svg></i>Departments</a>
+      <a href="#a-bookings"><i><svg ><use href="#i-list"/></svg></i>Bookings</a>
+      <a href="#a-settings"><i><svg ><use href="#i-tune"/></svg></i>Settings</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Admin · 1 of 4</h4><h3>Doctors</h3>
+    <ul>
+      <li>Add a doctor: name, department, email, visit length. The doctor gets an email invite to set a password.</li>
+      <li>The on/off switch hides a doctor from patients without deleting their history.</li>
+      <li>Editing a doctor can also open their weekly hours.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- A2 Departments -->
+<section class="screen admin" id="a-depts">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><h2>Departments</h2></div>
+    <div class="content">
+      <span class="btn" style="margin-top:0">+ Add department</span>
+      <div class="sect">2 departments</div>
+      <div class="card"><div class="list-row"><span style="flex:1"><b>Internal Medicine</b><br><span class="muted small">อายุรกรรม · 2 doctors</span></span><span class="small" style="color:var(--pri);font-weight:700">Edit ›</span></div></div>
+      <div class="card"><div class="list-row"><span style="flex:1"><b>Orthopedics</b><br><span class="muted small">ออร์โธปิดิกส์ · 1 doctor</span></span><span class="small" style="color:var(--pri);font-weight:700">Edit ›</span></div></div>
+      <div class="sheet small">
+        <b>Add / edit department</b>
+        <div class="field">Name in Thai</div>
+        <div class="field">Name in English</div>
+        <div class="muted" style="margin-top:8px">A department with doctors can't be deleted. Move the doctors first.</div>
+      </div>
+    </div>
+    <div class="nav">
+      <a href="#a-doctors"><i><svg ><use href="#i-med"/></svg></i>Doctors</a>
+      <a class="on" href="#a-depts"><i><svg ><use href="#i-label"/></svg></i>Departments</a>
+      <a href="#a-bookings"><i><svg ><use href="#i-list"/></svg></i>Bookings</a>
+      <a href="#a-settings"><i><svg ><use href="#i-tune"/></svg></i>Settings</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Admin · 2 of 4</h4><h3>Departments</h3>
+    <ul>
+      <li>Each department has a Thai and an English name (used by the patient filter chips).</li>
+      <li>Shows how many doctors are in each one.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- A3 All bookings -->
+<section class="screen admin" id="a-bookings">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><h2>All bookings</h2></div>
+    <div class="content">
+      <div class="chips"><span class="chip on">Today</span><span class="chip">This week</span><span class="chip">All doctors ▾</span><span class="chip">All statuses ▾</span></div>
+      <div class="card">
+        <div class="list-row small"><span class="time" style="font-size:16px">09:00</span><span style="flex:1">Malee J. → Dr. Somchai</span><span class="badge b-done">Completed</span></div>
+        <div class="list-row small"><span class="time" style="font-size:16px">10:00</span><span style="flex:1">Somsri P. → Dr. Somchai</span><span class="badge b-booked">Booked</span></div>
+        <div class="list-row small"><span class="time" style="font-size:16px">11:00</span><span style="flex:1">Malee J. → Dr. Ploy</span><span class="badge b-booked">Booked</span></div>
+      </div>
+      <div class="sheet small">
+        <b>Override · Somsri P., 10:00 Dr. Somchai</b>
+        <div class="chips"><span class="chip on">Move time</span><span class="chip">Change status</span><span class="chip">Cancel</span></div>
+        <div class="field" style="color:var(--ink)">New time: Tue 29 Dec, 10:45 ▾</div>
+        <div class="field" style="color:var(--ink)">Reason: Patient called the clinic</div>
+        <span class="btn sm" style="margin-top:10px;width:100%">Save override</span>
+      </div>
+      <div class="sect">Audit log (latest)</div>
+      <div class="small muted" style="line-height:1.6">
+        29 Dec 09:12 · <b>Admin Nok</b> · Somsri P. · 09:45 → 10:00 (rescheduled)<br>
+        29 Dec 08:30 · <b>Dr. Somchai</b> · Wanna T. · booked → no_show<br>
+        28 Dec 19:02 · <b>Prasit K.</b> · booked → cancelled_by_patient
+      </div>
+    </div>
+    <div class="nav">
+      <a href="#a-doctors"><i><svg ><use href="#i-med"/></svg></i>Doctors</a>
+      <a href="#a-depts"><i><svg ><use href="#i-label"/></svg></i>Departments</a>
+      <a class="on" href="#a-bookings"><i><svg ><use href="#i-list"/></svg></i>Bookings</a>
+      <a href="#a-settings"><i><svg ><use href="#i-tune"/></svg></i>Settings</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Admin · 3 of 4</h4><h3>All bookings + override</h3>
+    <ul>
+      <li>Every booking, filtered by date, doctor and status.</li>
+      <li><b>Override</b>: move the time, change the status, or cancel, even inside the 2-hour cutoff. A reason is required.</li>
+      <li>Every change by anyone is written to the <b>audit log</b>: who, when, old → new.</li>
+    </ul>
+    <div class="rule">An override still can't create a double booking: the database rule applies to everyone.</div>
+  </div>
+</section>
+
+<!-- A4 Settings -->
+<section class="screen admin" id="a-settings">
+  <div class="phone">
+    <div class="status"><span>09:41</span><span>●●● 100%</span></div>
+    <div class="appbar"><h2>Settings</h2></div>
+    <div class="content">
+      <div class="sect" style="margin-top:0">Booking rules</div>
+      <div class="card">
+        <div class="list-row"><span>Patients can cancel / change until</span><b>2 h before</b></div>
+        <div class="list-row"><span>Default visit length</span><b>15 min</b></div>
+        <div class="list-row"><span>Patients can book up to</span><b>30 days ahead</b></div>
+      </div>
+      <div class="sect">Reminders</div>
+      <div class="card">
+        <div class="list-row"><span>1 day before</span><span class="toggle"></span></div>
+        <div class="list-row"><span>1 hour before</span><span class="toggle"></span></div>
+        <div class="list-row"><span>Email if push fails</span><span class="toggle"></span></div>
+      </div>
+      <div class="sect">Clinic</div>
+      <div class="card">
+        <div class="list-row"><span>Clinic phone</span><b>02-123-4567</b></div>
+        <div class="list-row"><span>Time zone</span><b>Asia/Bangkok</b></div>
+        <div class="list-row"><span>Default language</span><b>ไทย</b></div>
+      </div>
+      <span class="btn">Save settings</span>
+    </div>
+    <div class="nav">
+      <a href="#a-doctors"><i><svg ><use href="#i-med"/></svg></i>Doctors</a>
+      <a href="#a-depts"><i><svg ><use href="#i-label"/></svg></i>Departments</a>
+      <a href="#a-bookings"><i><svg ><use href="#i-list"/></svg></i>Bookings</a>
+      <a class="on" href="#a-settings"><i><svg ><use href="#i-tune"/></svg></i>Settings</a>
+    </div>
+  </div>
+  <div class="note">
+    <h4>Admin · 4 of 4</h4><h3>Settings</h3>
+    <ul>
+      <li>The <b>cancel/reschedule cutoff</b> (default 2 h) applies to patients right away.</li>
+      <li>Reminder switches control the 24 h / 1 h push and the email fallback.</li>
+      <li>The clinic phone is shown in "please call the clinic".</li>
+      <li>All times are stored in UTC and shown in Asia/Bangkok.</li>
+    </ul>
+  </div>
+</section>
+
+</body>
+</html>
