@@ -72,3 +72,38 @@ grant execute on function public.link_staff(uuid, text, uuid) to service_role;
 -- no personal data.
 create policy settings_read_anon on public.clinic_settings for select to anon using (true);
 grant select on public.clinic_settings to anon;
+
+-- Pending staff invites. The invite-staff Edge Function adds the email here
+-- just before it creates the login, so the sign-up check below lets staff in
+-- without the patient consent box. Only the server can read or write it.
+create table public.staff_invites (
+  email text primary key,
+  created_at timestamptz not null default now()
+);
+alter table public.staff_invites enable row level security;
+revoke all on public.staff_invites from anon, authenticated, public;
+grant all on public.staff_invites to service_role;
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  invited boolean;
+  is_staff boolean;
+  consent boolean := coalesce((new.raw_user_meta_data ->> 'consent')::boolean, false);
+begin
+  delete from public.staff_invites where email = lower(new.email) returning true into invited;
+  is_staff := coalesce(invited, false) or coalesce((new.raw_app_meta_data ->> 'staff')::boolean, false);
+  if not is_staff and not consent then
+    perform public.app_error('CONSENT_REQUIRED', 'Please agree to the privacy notice');
+  end if;
+  insert into public.profiles (id, full_name, phone, email, consent_at, language)
+  values (
+    new.id,
+    left(coalesce(new.raw_user_meta_data ->> 'full_name', ''), 120),
+    left(coalesce(new.raw_user_meta_data ->> 'phone', new.phone), 30),
+    new.email,
+    case when consent then now() end,
+    case when new.raw_user_meta_data ->> 'language' = 'en' then 'en' else 'th' end
+  );
+  return new;
+end $$;

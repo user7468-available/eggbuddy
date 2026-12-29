@@ -33,6 +33,13 @@ class _MyVisitsViewState extends ConsumerState<MyVisitsView> {
       for (final n in notices)
         if (n.kind == 'doctor_cancelled' && n.readAt == null && n.appointmentId != null) n.appointmentId!: n.id,
     };
+    // Newest unread reminder / clinic change per visit (shown on its card).
+    final otherNotices = <String, ClinicNotice>{};
+    for (final n in notices) {
+      if (n.kind == 'doctor_cancelled' || n.readAt != null || n.appointmentId == null) continue;
+      final seen = otherNotices[n.appointmentId!];
+      if (seen == null || n.createdAt.isAfter(seen.createdAt)) otherNotices[n.appointmentId!] = n;
+    }
     return AsyncBody(
       visits,
       onRetry: () => ref.invalidate(myAppointmentsProvider),
@@ -74,6 +81,7 @@ class _MyVisitsViewState extends ConsumerState<MyVisitsView> {
                     a,
                     settings: settings,
                     noticeId: unread[a.id],
+                    notice: otherNotices[a.id],
                     highlight: a.id == widget.highlightId,
                   ),
         ]);
@@ -83,10 +91,11 @@ class _MyVisitsViewState extends ConsumerState<MyVisitsView> {
 }
 
 class _UpcomingCard extends ConsumerWidget {
-  const _UpcomingCard(this.a, {required this.settings, this.noticeId, this.highlight = false});
+  const _UpcomingCard(this.a, {required this.settings, this.noticeId, this.notice, this.highlight = false});
   final Appointment a;
   final ClinicSettings settings;
   final String? noticeId;
+  final ClinicNotice? notice;
   final bool highlight;
 
   @override
@@ -113,6 +122,7 @@ class _UpcomingCard extends ConsumerWidget {
         Text('${doctor?.name ?? ''} · ${doctor?.department?.name ?? ''}', style: theme.textTheme.titleMedium),
         if ((a.reason ?? '').isNotEmpty)
           Text(a.reason!, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        if (notice != null && !cancelled) _NoticeLine(notice!),
         if (cancelled) ...[
           const SizedBox(height: 8),
           Text(tr('Sorry! Reason: {reason}', {'reason': a.cancelReason ?? '—'}), style: theme.textTheme.bodyMedium),
@@ -179,6 +189,45 @@ class _UpcomingCard extends ConsumerWidget {
     } else {
       refreshClinic(ref);
     }
+  }
+}
+
+/// "Reminder: ..." or "The clinic changed this visit" on a visit card.
+class _NoticeLine extends ConsumerWidget {
+  const _NoticeLine(this.n);
+  final ClinicNotice n;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final text = switch (n.kind) {
+      'reminder_1h' => tr('Reminder: your visit is in about 1 hour.'),
+      'reminder_24h' => tr('Reminder: your visit is tomorrow.'),
+      _ => tr('The clinic changed this visit. Reason: {reason}', {'reason': '${n.data['reason'] ?? '—'}'}),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: EggColors.visits.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+          child: Row(children: [
+            Icon(n.kind.startsWith('reminder') ? Icons.notifications_active_rounded : Icons.info_rounded,
+                color: EggColors.visits),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, key: Key('notice-${n.id}'), style: theme.textTheme.bodyLarge)),
+            TextButton(
+              onPressed: () async {
+                await ref.read(clinicApiProvider)?.markNoticeRead(n.id);
+                refreshClinic(ref);
+              },
+              child: Text(tr('OK')),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
 

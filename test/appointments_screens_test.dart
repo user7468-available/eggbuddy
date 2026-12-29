@@ -171,6 +171,18 @@ void main() {
         findsNWidgets(3));
   });
 
+  testWidgets('A reminder shows on the visit card until it is dismissed', (tester) async {
+    final soon = visitIn(const Duration(minutes: 50), id: 'r1');
+    final fake = FakeClinic(me: FakeClinic.patient)
+      ..store.add(soon)
+      ..noticesList.add(ClinicNotice(id: 'n2', kind: 'reminder_1h', createdAt: DateTime.now(), appointmentId: 'r1'));
+    await pumpClinic(tester, fake, const AppointmentsPage(tab: PatientTab.visits));
+    expect(find.text('Reminder: your visit is in about 1 hour.'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(fake.calls, contains('read:n2'));
+  });
+
   testWidgets('Each role lands on its own screens', (tester) async {
     await pumpClinic(tester, FakeClinic(me: FakeClinic.doctorProfile), const AppointmentsPage());
     expect(find.text('Today'), findsWidgets);

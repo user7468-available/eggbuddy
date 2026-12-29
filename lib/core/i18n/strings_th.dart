@@ -1958,4 +1958,10 @@ const stringsTh = <String, String>{
       'ไม่มา {n}%',
   '{time} taken':
       '{time} ไม่ว่าง',
+  'Reminder: your visit is in about 1 hour.':
+      'เตือน: อีกประมาณ 1 ชั่วโมงถึงเวลานัด',
+  'Reminder: your visit is tomorrow.':
+      'เตือน: พรุ่งนี้มีนัดหมอ',
+  'The clinic changed this visit. Reason: {reason}':
+      'คลินิกเปลี่ยนนัดนี้ เหตุผล: {reason}',
 };
