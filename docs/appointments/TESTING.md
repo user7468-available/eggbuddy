@@ -61,7 +61,7 @@ supabase functions serve --env-file supabase/functions/.env
 ## A real (free) Supabase project
 
 1. Create a project at supabase.com (free plan, region Singapore).
-2. Link the project and push the database. This applies the migrations, not the seed:
+2. Set up the database. **Easiest:** open `docs/appointments/setup_clinic.sql`, copy all of it, paste it into **SQL Editor → New query** and press **Run**. It's the three migrations in one file, with no test logins. **Or** use the CLI, which applies the migrations, not the seed:
    ```bash
    supabase link --project-ref <your project ref>
    ```
