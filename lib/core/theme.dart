@@ -21,6 +21,7 @@ class EggColors {
   static const log = teal;
   static const activities = coral;
   static const home = yolkDeep;
+  static const visits = rose;
 }
 
 class AppTheme {

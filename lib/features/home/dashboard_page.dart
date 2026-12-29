@@ -6,6 +6,7 @@ import '../../core/i18n.dart';
 import '../../core/settings_controller.dart';
 import '../../core/widgets/decor.dart';
 import '../../core/widgets/egg_mascot.dart';
+import '../appointments/next_visit_card.dart';
 import '../auth/auth_controller.dart';
 import 'home_shell.dart';
 import 'tabs.dart';
@@ -29,6 +30,8 @@ class DashboardPage extends ConsumerWidget {
         mood: EggMood.happy,
       ),
       children: [
+        const NextVisitCard(),
+        const SizedBox(height: 8),
         SectionTitle(tr('What would you like to do?')),
         FeatureTile(
           icon: HomeTab.robot.icon,

@@ -64,6 +64,22 @@ jobs:
 
       - run: flutter pub get
 
+      # Doctor appointments: the clinic's Supabase URL and anon key come from
+      # repo secrets. The anon key is meant to ship in the app (row level
+      # security protects the data). Without the secrets the app still builds;
+      # the appointments section then says it is not set up.
+      - name: Clinic connection (optional)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
+            printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" >> env/.env
+            echo "Clinic connection added to this build."
+          else
+            echo "No SUPABASE_URL / SUPABASE_ANON_KEY secrets: this build has no doctor appointments."
+          fi
+
       - run: flutter test
 
       - name: Set up signing key

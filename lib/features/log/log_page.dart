@@ -12,6 +12,7 @@ import '../../data/models/detection_event.dart';
 import '../../data/providers.dart';
 import '../auth/auth_controller.dart';
 import '../home/home_shell.dart';
+import '../appointments/visit_log.dart';
 import '../vision/pose_logic.dart' show MoodKind;
 import 'log_controller.dart';
 
@@ -24,6 +25,7 @@ extension EventStyle on EventType {
         EventType.gesture => EggColors.sky,
         EventType.fall => const Color(0xFFD32F2F),
         EventType.activity => EggColors.teal,
+        EventType.visit => const Color(0xFFC2185B),
       };
 
   IconData get icon => switch (this) {
@@ -33,6 +35,7 @@ extension EventStyle on EventType {
         EventType.gesture => Icons.back_hand_rounded,
         EventType.fall => Icons.warning_rounded,
         EventType.activity => Icons.extension_rounded,
+        EventType.visit => Icons.medical_services_rounded,
       };
 }
 
@@ -56,6 +59,9 @@ String shownEventLabel(String saved) {
     'Arm raise' => tr('Arm raise'),
     'Fall alert — user said OK' => tr('Fall alert — user said OK'),
     'Fall alert — no answer' => tr('Fall alert — no answer'),
+    'Doctor visit booked' => tr('Doctor visit booked'),
+    'Doctor visit moved' => tr('Doctor visit moved'),
+    'Doctor visit cancelled' => tr('Doctor visit cancelled'),
     _ => saved,
   };
 }
@@ -550,7 +556,7 @@ class _TimelineRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(shownEventLabel(event.label), style: theme.textTheme.titleMedium),
+                  Text(shownEventText(event), style: theme.textTheme.titleMedium),
                   Text(
                     tr('{type} · {percent}% sure',
                         {'type': event.type.displayName, 'percent': (event.confidence * 100).round()}),

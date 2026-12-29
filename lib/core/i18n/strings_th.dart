@@ -1481,4 +1481,481 @@ const stringsTh = <String, String>{
       'กำลังหันหาคุณ',
   'Stop Face me':
       'หยุดหันหาฉัน',
+  // Doctor appointments
+  '1 day before':
+      '1 วันก่อนนัด',
+  '1 hour before':
+      '1 ชั่วโมงก่อนนัด',
+  '30 days':
+      '30 วัน',
+  '6-digit code':
+      'รหัส 6 หลัก',
+  'A department with doctors cannot be deleted. Move the doctors first.':
+      'ลบแผนกที่ยังมีแพทย์อยู่ไม่ได้ กรุณาย้ายแพทย์ไปแผนกอื่นก่อน',
+  'Account created. We sent you an email: tap the link in it, then sign in here.':
+      'สร้างบัญชีแล้ว เราส่งอีเมลให้คุณแล้ว กดลิงก์ในอีเมล แล้วกลับมาเข้าสู่ระบบที่นี่',
+  'Add a period':
+      'เพิ่มช่วงเวลา',
+  'Add department':
+      'เพิ่มแผนก',
+  'Add doctor':
+      'เพิ่มแพทย์',
+  'Afternoon':
+      'ช่วงบ่าย',
+  'All':
+      'ทั้งหมด',
+  'All bookings':
+      'การนัดทั้งหมด',
+  'All doctors':
+      'แพทย์ทุกคน',
+  'All statuses':
+      'ทุกสถานะ',
+  'All times are Bangkok time. Crossed-out times are already taken.':
+      'เวลาทั้งหมดเป็นเวลากรุงเทพฯ เวลาที่ขีดฆ่ามีคนจองแล้ว',
+  'Audit log (latest)':
+      'บันทึกการเปลี่ยนแปลง (ล่าสุด)',
+  'Block and tell patients':
+      'ปิดเวลาและแจ้งผู้ป่วย',
+  'Block time':
+      'ปิดเวลา',
+  'Book a doctor':
+      'นัดหมอ',
+  'Book a visit with the clinic. You connect your clinic account once.':
+      'นัดพบแพทย์ที่คลินิกได้เลย เชื่อมบัญชีคลินิกแค่ครั้งแรกครั้งเดียว',
+  'Booked':
+      'นัดแล้ว',
+  'Booked! We will remind you before the visit.':
+      'นัดเรียบร้อย! เราจะเตือนคุณก่อนถึงวันนัด',
+  'Booking rules':
+      'กติกาการนัด',
+  'Bookings':
+      'การนัด',
+  'Call clinic':
+      'โทรหาคลินิก',
+  'Cancel and tell the patient':
+      'ยกเลิกและแจ้งผู้ป่วย',
+  'Cancel this visit?':
+      'ยกเลิกนัดนี้ไหม?',
+  'Cancel visit':
+      'ยกเลิกนัด',
+  'Cancelled':
+      'ยกเลิกแล้ว',
+  'Cancelled (patient)':
+      'ยกเลิก (ผู้ป่วย)',
+  'Cancelled by doctor':
+      'แพทย์ยกเลิก',
+  'Cancelled. The patient was told and offered 3 new times.':
+      'ยกเลิกแล้ว แจ้งผู้ป่วยพร้อมเสนอเวลาใหม่ 3 เวลาแล้ว',
+  'Cancel…':
+      'ยกเลิก…',
+  'Cannot reach the clinic. Check the internet and try again.':
+      'ติดต่อคลินิกไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง',
+  'Change status':
+      'เปลี่ยนสถานะ',
+  'Changes only affect new bookings. Existing bookings stay.':
+      'การเปลี่ยนแปลงมีผลกับการนัดใหม่เท่านั้น นัดเดิมยังอยู่เหมือนเดิม',
+  'Choose a new time':
+      'เลือกเวลาใหม่',
+  'Choose a time':
+      'เลือกเวลา',
+  'Choose another time':
+      'เลือกเวลาอื่น',
+  'Choose the days':
+      'เลือกวัน',
+  'Clinic':
+      'คลินิก',
+  'Clinic account':
+      'บัญชีคลินิก',
+  'Clinic admin':
+      'ผู้ดูแลคลินิก',
+  'Clinic name':
+      'ชื่อคลินิก',
+  'Clinic phone':
+      'เบอร์โทรคลินิก',
+  'Clinic phone: {phone}':
+      'เบอร์โทรคลินิก: {phone}',
+  'Clinic settings':
+      'ตั้งค่าคลินิก',
+  'Clinic staff':
+      'เจ้าหน้าที่คลินิก',
+  'Clinic staff sign in':
+      'เจ้าหน้าที่คลินิกเข้าสู่ระบบ',
+  'Completed':
+      'มาตามนัด',
+  'Confirm booking':
+      'ยืนยันการนัด',
+  'Confirm new time':
+      'ยืนยันเวลาใหม่',
+  'Connect to {clinic}':
+      'เชื่อมต่อกับ {clinic}',
+  'Continue · {when}':
+      'ต่อไป · {when}',
+  'Create clinic account':
+      'สร้างบัญชีคลินิก',
+  'Date':
+      'วันที่',
+  'Day off':
+      'วันหยุด',
+  'Default language for emails':
+      'ภาษาเริ่มต้นของอีเมล',
+  'Default visit length':
+      'ระยะเวลาตรวจเริ่มต้น',
+  'Delete':
+      'ลบ',
+  'Delete my clinic account':
+      'ลบบัญชีคลินิกของฉัน',
+  'Delete my clinic account?':
+      'ลบบัญชีคลินิกของฉันไหม?',
+  'Deleted':
+      'ลบแล้ว',
+  'Deleted patient':
+      'ผู้ป่วยที่ลบบัญชีแล้ว',
+  'Department':
+      'แผนก',
+  'Departments':
+      'แผนก',
+  'Doctor':
+      'แพทย์',
+  'Doctor appointments are not set up on this version of EggBuddy yet.':
+      'EggBuddy รุ่นนี้ยังไม่ได้ตั้งค่าการนัดหมอ',
+  'Doctor visit':
+      'นัดหมอ',
+  'Doctor visit booked':
+      'นัดหมอแล้ว',
+  'Doctor visit cancelled':
+      'ยกเลิกนัดหมอ',
+  'Doctor visit moved':
+      'เลื่อนนัดหมอ',
+  'Doctor visits':
+      'นัดหมอ',
+  'Doctors':
+      'แพทย์',
+  'Each period must end after it starts.':
+      'แต่ละช่วงต้องจบหลังเวลาเริ่ม',
+  'Edit department':
+      'แก้ไขแผนก',
+  'Edit doctor':
+      'แก้ไขแพทย์',
+  'Edit my name and phone':
+      'แก้ไขชื่อและเบอร์โทร',
+  'Email':
+      'อีเมล',
+  'Email (an invite is sent)':
+      'อีเมล (จะส่งคำเชิญไปให้)',
+  'Email code':
+      'รหัสทางอีเมล',
+  'Email if push fails':
+      'ส่งอีเมลถ้าแจ้งเตือนไม่ถึง',
+  'Enter the 6 digits':
+      'ใส่ตัวเลข 6 หลัก',
+  'Enter your password':
+      'ใส่รหัสผ่าน',
+  'Find a doctor':
+      'หาแพทย์',
+  'For doctors and clinic admins. Use the email the clinic invited.':
+      'สำหรับแพทย์และผู้ดูแลคลินิก ใช้อีเมลที่คลินิกส่งคำเชิญไป',
+  'For example: knee pain when walking':
+      'เช่น ปวดเข่าเวลาเดิน',
+  'For example: patient called the clinic':
+      'เช่น ผู้ป่วยโทรมาที่คลินิก',
+  'From {time}':
+      'ตั้งแต่ {time}',
+  'Full':
+      'เต็ม',
+  'Full name':
+      'ชื่อ-นามสกุล',
+  'Hidden from patients':
+      'ซ่อนจากผู้ป่วย',
+  'History':
+      'ประวัติ',
+  'History of this booking':
+      'ประวัติของนัดนี้',
+  'Hours':
+      'เวลาทำงาน',
+  'Hours saved. Existing bookings stay as they are.':
+      'บันทึกเวลาทำงานแล้ว นัดเดิมยังอยู่เหมือนเดิม',
+  'I agree that {clinic} keeps my name, phone, email and reason for visit to manage my appointments.':
+      'ฉันยินยอมให้ {clinic} เก็บชื่อ เบอร์โทร อีเมล และเหตุผลที่มาพบแพทย์ของฉัน เพื่อใช้จัดการการนัดหมาย',
+  'I already have a clinic account':
+      'ฉันมีบัญชีคลินิกแล้ว',
+  'It is too late to change this in the app. Please call the clinic.':
+      'เลยเวลาที่จะเปลี่ยนในแอปแล้ว กรุณาโทรหาคลินิก',
+  'Less than {time} left, so it cannot be changed in the app.':
+      'เหลือเวลาไม่ถึง {time} จึงเปลี่ยนในแอปไม่ได้แล้ว',
+  'Morning':
+      'ช่วงเช้า',
+  'Move my visit':
+      'เลื่อนนัดของฉัน',
+  'Move time':
+      'ย้ายเวลา',
+  'My appointments':
+      'นัดของฉัน',
+  'My clinic schedule':
+      'ตารางนัดของฉันที่คลินิก',
+  'My visits':
+      'นัดของฉัน',
+  'Name in English':
+      'ชื่อภาษาอังกฤษ',
+  'Name in Thai':
+      'ชื่อภาษาไทย',
+  'Needed only for doctor appointments. The rest of EggBuddy works without it.':
+      'ใช้เฉพาะการนัดหมอเท่านั้น ส่วนอื่นของ EggBuddy ใช้ได้ตามปกติโดยไม่ต้องมีบัญชีนี้',
+  'New email invite (optional)':
+      'ส่งคำเชิญทางอีเมลใหม่ (ไม่บังคับ)',
+  'New here? Create clinic account':
+      'มาครั้งแรก? สร้างบัญชีคลินิก',
+  'New status':
+      'สถานะใหม่',
+  'New time':
+      'เวลาใหม่',
+  'Next day':
+      'วันถัดไป',
+  'Next doctor visit':
+      'นัดหมอครั้งถัดไป',
+  'Next free time: {when}':
+      'เวลาว่างถัดไป: {when}',
+  'No blocked time.':
+      'ไม่มีเวลาที่ปิดไว้',
+  'No bookings.':
+      'ไม่มีการนัด',
+  'No doctors found.':
+      'ไม่พบแพทย์',
+  'No free times in the next weeks':
+      'ไม่มีเวลาว่างในช่วงสัปดาห์ข้างหน้า',
+  'No free times soon. Please call the clinic.':
+      'ช่วงนี้ไม่มีเวลาว่าง กรุณาโทรหาคลินิก',
+  'No login yet':
+      'ยังไม่มีบัญชีเข้าสู่ระบบ',
+  'No past visits yet.':
+      'ยังไม่มีนัดที่ผ่านมา',
+  'No upcoming visits.':
+      'ไม่มีนัดที่กำลังจะถึง',
+  'No visits on this day.':
+      'ไม่มีนัดในวันนี้',
+  'No-show':
+      'ไม่มาตามนัด',
+  'Nothing here yet.':
+      'ยังไม่มีข้อมูล',
+  'OK, hide this':
+      'รับทราบ ซ่อนรายการนี้',
+  'Off':
+      'หยุด',
+  'Override':
+      'แก้ไขแทน',
+  'Override saved.':
+      'บันทึกการแก้ไขแล้ว',
+  'Part of day':
+      'บางช่วงของวัน',
+  'Past ({n})':
+      'ที่ผ่านมา ({n})',
+  'Patient':
+      'ผู้ป่วย',
+  'Patients can book up to':
+      'ผู้ป่วยนัดล่วงหน้าได้',
+  'Patients can cancel or change until':
+      'ผู้ป่วยยกเลิกหรือเลื่อนได้ถึง',
+  'Patients see this reason':
+      'ผู้ป่วยจะเห็นเหตุผลนี้',
+  'Phone: {phone}':
+      'โทร: {phone}',
+  'Pick a time':
+      'เลือกเวลา',
+  'Place':
+      'สถานที่',
+  'Please confirm your email first (check your inbox).':
+      'กรุณายืนยันอีเมลก่อน (ดูในกล่องจดหมาย)',
+  'Please do not write medical records here.':
+      'กรุณาอย่าเขียนข้อมูลการรักษาหรือประวัติการแพทย์ที่นี่',
+  'Please enter a phone number':
+      'กรุณาใส่เบอร์โทร',
+  'Please enter your email':
+      'กรุณาใส่อีเมล',
+  'Please enter your name':
+      'กรุณาใส่ชื่อ',
+  'Please keep it to 200 characters.':
+      'กรุณาเขียนไม่เกิน 200 ตัวอักษร',
+  'Please tick the box to agree to the privacy notice.':
+      'กรุณาติ๊กช่องเพื่อยินยอมตามประกาศความเป็นส่วนตัว',
+  'Please use a password with at least 8 characters.':
+      'กรุณาใช้รหัสผ่านอย่างน้อย 8 ตัว',
+  'Please write a reason.':
+      'กรุณาเขียนเหตุผล',
+  'Previous day':
+      'วันก่อนหน้า',
+  'Privacy notice (PDPA)':
+      'ประกาศความเป็นส่วนตัว (PDPA)',
+  'Reason':
+      'เหตุผล',
+  'Reason (patients see this)':
+      'เหตุผล (ผู้ป่วยจะเห็น)',
+  'Reason for visit (short, optional)':
+      'เหตุผลที่มาพบแพทย์ (สั้น ๆ ไม่บังคับ)',
+  'Reminders':
+      'การเตือน',
+  'Remove':
+      'ลบออก',
+  'Required':
+      'จำเป็นต้องกรอก',
+  'Reschedule':
+      'เลื่อนนัด',
+  'Rescheduled':
+      'เลื่อนนัดแล้ว',
+  'Save hours':
+      'บันทึกเวลาทำงาน',
+  'Save override':
+      'บันทึกการแก้ไข',
+  'Save settings':
+      'บันทึกการตั้งค่า',
+  'Saved':
+      'บันทึกแล้ว',
+  'Saved. The doctor was sent an email invite.':
+      'บันทึกแล้ว ส่งคำเชิญทางอีเมลให้แพทย์แล้ว',
+  'Search by doctor name':
+      'ค้นหาจากชื่อแพทย์',
+  'See details':
+      'ดูรายละเอียด',
+  'Send code':
+      'ส่งรหัส',
+  'Settings saved. Patients see the new rules right away.':
+      'บันทึกการตั้งค่าแล้ว ผู้ป่วยจะเห็นกติกาใหม่ทันที',
+  'Shown to patients':
+      'แสดงให้ผู้ป่วยเห็น',
+  'Sign out of the clinic':
+      'ออกจากบัญชีคลินิก',
+  'Signed in as {name}':
+      'เข้าสู่ระบบในชื่อ {name}',
+  'Sorry! Reason: {reason}':
+      'ขออภัย! เหตุผล: {reason}',
+  'Sorry, this time was just booked. Please choose another.':
+      'ขออภัย เวลานี้เพิ่งมีคนจองไป กรุณาเลือกเวลาอื่น',
+  'Status':
+      'สถานะ',
+  'Tap a new time to rebook:':
+      'แตะเวลาใหม่เพื่อนัดอีกครั้ง:',
+  'That code did not work. Check it or ask for a new one.':
+      'รหัสนี้ใช้ไม่ได้ ตรวจสอบอีกครั้งหรือขอรหัสใหม่',
+  'The doctor does not work on this day.':
+      'แพทย์ไม่ได้ออกตรวจวันนี้',
+  'The patient is told and offered the next 3 free times.':
+      'ผู้ป่วยจะได้รับแจ้งพร้อมเวลาว่างถัดไป 3 เวลา',
+  'This account cannot do that.':
+      'บัญชีนี้ทำรายการนี้ไม่ได้',
+  'This account is not linked to a doctor yet. Please ask the clinic admin.':
+      'บัญชีนี้ยังไม่ได้ผูกกับแพทย์ กรุณาติดต่อผู้ดูแลคลินิก',
+  'This email already has a clinic account. Please sign in.':
+      'อีเมลนี้มีบัญชีคลินิกแล้ว กรุณาเข้าสู่ระบบ',
+  'This time is gone':
+      'เวลานี้ไม่ว่างแล้ว',
+  'This visit has already changed. Please refresh.':
+      'นัดนี้มีการเปลี่ยนแปลงแล้ว กรุณารีเฟรช',
+  'This week':
+      'สัปดาห์นี้',
+  'Time':
+      'เวลา',
+  'Time blocked.':
+      'ปิดเวลาแล้ว',
+  'Time blocked. {n} patients were told and offered new times.':
+      'ปิดเวลาแล้ว แจ้งผู้ป่วย {n} คนพร้อมเสนอเวลาใหม่แล้ว',
+  'Time zone: Asia/Bangkok. All times are stored in UTC.':
+      'เขตเวลา: Asia/Bangkok เวลาทั้งหมดเก็บเป็น UTC',
+  'Times must be within one day.':
+      'เวลาต้องอยู่ภายในวันเดียวกัน',
+  'To {time}':
+      'ถึง {time}',
+  'Today':
+      'วันนี้',
+  'Too many tries. Please wait a minute and try again.':
+      'ลองหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่',
+  'Try again':
+      'ลองอีกครั้ง',
+  'Turn off to hide the doctor without deleting their history.':
+      'ปิดเพื่อซ่อนแพทย์โดยไม่ลบประวัติ',
+  'Two periods on the same day overlap.':
+      'มีสองช่วงในวันเดียวกันที่ทับกัน',
+  'Upcoming ({n})':
+      'ที่กำลังจะถึง ({n})',
+  'Upcoming blocks':
+      'เวลาที่ปิดไว้',
+  'Use a different email or send again':
+      'ใช้อีเมลอื่น หรือส่งรหัสอีกครั้ง',
+  'Visit length':
+      'ระยะเวลาตรวจ',
+  'Was':
+      'เดิม',
+  'We sent a 6-digit code to {email}.':
+      'เราส่งรหัส 6 หลักไปที่ {email} แล้ว',
+  'We will remind you before the visit.':
+      'เราจะเตือนคุณก่อนถึงวันนัด',
+  'Weekly hours':
+      'เวลาทำงานรายสัปดาห์',
+  'Whole day':
+      'ทั้งวัน',
+  'Wrong email or password.':
+      'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+  'You can cancel or change this up to {cutoff} before (until {deadline}).':
+      'ยกเลิกหรือเลื่อนนัดได้ถึง {cutoff} ก่อนนัด (ภายใน {deadline})',
+  'You can mark a visit from 15 minutes before it starts.':
+      'บันทึกผลนัดได้ตั้งแต่ 15 นาทีก่อนเวลานัด',
+  'Your clinic account was deleted.':
+      'ลบบัญชีคลินิกของคุณแล้ว',
+  'Your name, phone and email are removed and upcoming visits are cancelled. Past visits stay in the clinic records without your name. EggBuddy itself is not affected.':
+      'ชื่อ เบอร์โทร และอีเมลของคุณจะถูกลบ และนัดที่กำลังจะถึงจะถูกยกเลิก นัดที่ผ่านมายังอยู่ในบันทึกของคลินิกโดยไม่มีชื่อคุณ ส่วน EggBuddy ยังใช้ได้ตามปกติ',
+  'Your visit was cancelled.':
+      'ยกเลิกนัดของคุณแล้ว',
+  'Your visit was moved.':
+      'เลื่อนนัดของคุณแล้ว',
+  'in 1 day':
+      'อีก 1 วัน',
+  'in 1 hour':
+      'อีก 1 ชั่วโมง',
+  'in {n} days':
+      'อีก {n} วัน',
+  'in {n} hours':
+      'อีก {n} ชั่วโมง',
+  'in {n} minutes':
+      'อีก {n} นาที',
+  'now':
+      'ตอนนี้',
+  'the visit starts':
+      'เวลาเริ่มนัด',
+  '{clinic} keeps only your name, phone number, email and the short reason you write for each visit (up to 200 characters). No medical records are kept in EggBuddy.\n\nWe use them only to manage your appointments and send reminders. Clinic staff see them only for visits booked with them.\n\nEvery change to a booking is recorded (who, when, what changed).\n\nYou can delete your clinic account at any time in the app: your personal details are removed, and past visits are kept without your name.':
+      '{clinic} เก็บเฉพาะชื่อ เบอร์โทร อีเมล และเหตุผลสั้น ๆ ที่คุณเขียนในแต่ละนัด (ไม่เกิน 200 ตัวอักษร) EggBuddy ไม่เก็บประวัติการรักษาใด ๆ\n\nข้อมูลนี้ใช้เพื่อจัดการการนัดหมายและส่งการเตือนเท่านั้น เจ้าหน้าที่คลินิกจะเห็นเฉพาะนัดที่จองกับตนเอง\n\nทุกการเปลี่ยนแปลงของนัดจะถูกบันทึกไว้ (ใคร เมื่อไร เปลี่ยนอะไร)\n\nคุณลบบัญชีคลินิกได้ทุกเมื่อในแอป ข้อมูลส่วนตัวจะถูกลบ และนัดที่ผ่านมาจะเก็บไว้โดยไม่มีชื่อคุณ',
+  '{department} · {n} min visits':
+      '{department} · ตรวจครั้งละ {n} นาที',
+  '{doctor}, {when}':
+      '{doctor}, {when}',
+  '{message} Please call the clinic: {phone}':
+      '{message} กรุณาโทรหาคลินิก: {phone}',
+  '{n} booked':
+      'นัด {n}',
+  '{n} cancelled':
+      'ยกเลิก {n}',
+  '{n} completed':
+      'มาแล้ว {n}',
+  '{n} days ahead':
+      'ล่วงหน้า {n} วัน',
+  '{n} doctors':
+      'แพทย์ {n} คน',
+  '{n} hours':
+      '{n} ชั่วโมง',
+  '{n} hours before':
+      '{n} ชั่วโมงก่อนนัด',
+  '{n} min':
+      '{n} นาที',
+  '{n} minutes':
+      '{n} นาที',
+  '{n} minutes before':
+      '{n} นาทีก่อนนัด',
+  '{n} no-show':
+      'ไม่มา {n}',
+  '{n} patients are booked in this time. They will be told and offered the next 3 free times.':
+      'มีผู้ป่วย {n} คนนัดไว้ในช่วงนี้ ระบบจะแจ้งพร้อมเสนอเวลาว่างถัดไป 3 เวลา',
+  '{n} visits':
+      '{n} นัด',
+  '{n} visits this month':
+      'มาตรวจเดือนนี้ {n}',
+  '{n}% no-show':
+      'ไม่มา {n}%',
+  '{time} taken':
+      '{time} ไม่ว่าง',
 };

@@ -9,7 +9,8 @@ enum EventType {
   mood('Mood'),
   gesture('Gesture'),
   touch('Robot touch'),
-  activity('Activity');
+  activity('Activity'),
+  visit('Doctor visit');
 
   const EventType(this.label);
 
@@ -24,6 +25,7 @@ enum EventType {
         EventType.gesture => tr('Gesture'),
         EventType.touch => tr('Robot touch'),
         EventType.activity => tr('Activity'),
+        EventType.visit => tr('Doctor visit'),
       };
 
   static EventType fromName(String s) =>
