@@ -609,6 +609,14 @@ create policy notifications_mark_read on public.notifications for update to auth
 create policy tokens_own on public.device_tokens for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+-- Signed-in users reach the tables only through the row level security
+-- policies above (every table has RLS on). Granted here on purpose, so the
+-- setup also works on projects where "Grant API access to new tables
+-- automatically" is off. The server (Edge Functions) uses service_role.
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
 -- Nothing for anonymous users.
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon, public;
